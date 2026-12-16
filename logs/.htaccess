@@ -1,0 +1,13 @@
+# Defense-in-depth: a gyökér .htaccess RedirectMatch szabálya mellett ez a
+# fájl is blokkolja a logs/ mappa tartalmának HTTP-n keresztüli elérését,
+# arra az esetre, ha a gyökér szabály valamiért nem érvényesülne (pl.
+# eltérő szerver-konfiguráció). A naplófájlok érzékeny adatokat (email
+# címek, IP-k, hiba-szövegek) tartalmazhatnak — SOHA nem szabad kívülről
+# elérhetőnek lenniük.
+<IfModule mod_authz_core.c>
+    Require all denied
+</IfModule>
+<IfModule !mod_authz_core.c>
+    Order allow,deny
+    Deny from all
+</IfModule>

@@ -1,0 +1,18 @@
+---
+description: Fejlesztés alatti /admin tesztfelület bővítése új végpontnál
+globs: api/**/*.php
+alwaysApply: false
+---
+
+# Admin tesztfelület
+
+A `/admin` csak a fejlesztés idejére van. A teszteket a szerveren, böngészőből kell futtatni. Belépés: HTTP Basic Auth, `ADMIN_USER` és `ADMIN_PASSWORD` sima szöveg a `.env`-ben. Nincs lockout, nincs CSRF, és nincs PHP CLI hívás.
+
+Új vagy módosított `api/*.php` végpontnál ugyanabban a változtatásban:
+
+- Kézi űrlap a [`admin/catalog.php`](admin/catalog.php) `forms` tömbjébe: `script` (az `api/{script}.php` neve), `method`, `fields` (`in` = `body` vagy `header`). A `script` kerüljön az [`admin/case.php`](admin/case.php) és az [`admin/invoke.php`](admin/invoke.php) `$allowed` listájába is.
+- Push próbaküldés a `push` tömbbe és a [`lib/push_test.php`](lib/push_test.php) lépései közé kerül, nem a `forms` tömbbe. A böngésző a [`admin/push_send.php`](admin/push_send.php) címet hívja. A mezők sütije űrlaponként külön van; a `bad_api_key` jelölő nem kerül bele.
+- Automata esetek az [`admin/web_cases.php`](admin/web_cases.php) fájlba. Egy HTTP-kérés egy eset. Az `X-API-KEY`-t a futtató teszi fel. A `user_auth` mező az `X-USER-AUTH` fejléc.
+- Ha a teszt nem endpointot hív, hanem egy meglévő `tests/{név}.test.php` fájlt (és az nem indít másik folyamatot), a catalog `kind` legyen `script`, és a fájl kerüljön az [`admin/script.php`](admin/script.php) fehérlistájára. A tesztfájl `require_once`-szal töltse a configot.
+
+A `tests/` mappa webről 404 marad. Induláskor a `/admin` is 404 lesz. A `json_response()` élesben `exit`, tesztkérésben (`MGW2_TEST_CAPTURE`) kivételt dob, hogy a futtató el tudja kapni a választ.

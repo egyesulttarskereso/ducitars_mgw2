@@ -1,0 +1,56 @@
+---
+description: Shard táblák és a members státusz szerinti adattábla
+alwaysApply: true
+---
+
+# Shard táblák és státusz
+
+A szövegmezők latin1, a kolláció `latin1_swedish_ci`. A paromdb szerver nem ismeri a `ROW_NUMBER() OVER` ablakfüggvényt és az `utf8mb4`-et. Névösszehasonlítás a mező saját kollációjával megy. Utf8 kliensen a minta `CONVERT(... USING latin1)`, a literálra nem kerül latin1 `COLLATE` (az `#1253`).
+
+## members státusz és adattábla
+
+A `members` sor státusztól függetlenül megmaradhat. Az adattáblát a státusz választja:
+
+- `active` → `members_datas`
+- `deleted` → `members_datas_archive`
+- `hibernated` → `members_datas_hibernated`
+
+A `registered` nem kerül a levelezési találatokba. A `gold` legacy, nem használandó. Törölt és hibernált partner a levelezési listában benne marad, a státuszukra nem szabad eleve szűrni úgy, hogy csak az `active` maradjon.
+
+## ducitars_mail
+
+A tábla a userid utolsó 3 jegye, elé egy 0. `1234567` → `ducitars_mail.mail_0567`. A név csak `mail_0` és három számjegy. Képlet: `shard_mail_table()` a `lib/shard_tables.php` fájlban.
+
+## ducitars_contacts
+
+Ugyanígy: `1234567` → `ducitars_contacts.contacts_0567`. Olvasás a shardból (`shard_contacts_table()`). Írásnál a shard és a központi `contacts` tábla is frissül.
+
+Az adatbázisnév a `DB_CONTACTS_DBNAME` konstans, értéke `ducitars_contacts`.
+
+## ducitars_photos
+
+A tábla a userid utolsó 2 jegye. Egyjegyűnél vezető 0. `1234567` → `ducitars_photos.photos_67`, `100001` → `ducitars_photos.photos_01`. Képlet: `shard_photos_table()`. Az adatbázisnév a `DB_PHOTOS_DBNAME` konstans.
+
+## Partner fotója
+
+Saját fotónál ez a szűrés nem kell. Partner fotójánál igen.
+
+A `photos_*` mezője a `visible`: `public` vagy `private`. A tag elrejtheti a képét, akkor csak a kedvencei látják.
+
+Először derítsd ki, hogy a néző a partner kedvence-e. A partner useridjéből számolt `contacts_*` shardban: `owner_id` = a partner, `contact_id` = a néző, `contact_type` = `kedvenc`. Ha van ilyen sor, a néző kedvenc.
+
+- Kedvenc: a `public` és a `private` fotó is látható.
+- Nem kedvenc, és a fotó `private`: a nézőnek rejtett. Oda a „nincs fotó” kép kerül (`NO_IMAGE`), nem a privát kép.
+
+A moderálatlan fotó kimarad. `LEFT JOIN` a `DB_PHOTOS_DBNAME.photo_moderator` táblára: `p.id = pm.photo_id AND p.owner_id = pm.user_id`, és `pm.user_id IS NULL`. Ami még a moderátor táblában van, azt senki nem látja. A látható sorok `order_id` szerint csökkenőek. A profilkép a legnagyobb `order_id`.
+
+## Fotó URL
+
+A `{két jegy}` a `shard_photos_suffix()` értéke. A képlet a `lib/photo_url.php` fájlban van.
+
+- Bélyeg 120: `{SITE_URL}/{PHOTO_URL}/{két jegy}/{photo_id}_thumb120.jpg`
+- Bélyeg 250: `{SITE_URL}/{PHOTO_URL}/{két jegy}/{photo_id}_thumb250.jpg`
+- Bélyeg 400: `{SITE_URL}/{PHOTO_URL}/{két jegy}/{photo_id}_thumb400.jpg`
+- Nagy kép: `{SITE_URL}/{PHOTO_URL}/{két jegy}/{photo_id}.jpg`
+
+Nincs látható kép: `SITE_URL` és `NO_IMAGE` egymás után. A `NO_IMAGE` vezető perjellel van tárolva (`/images/no_image.jpg`), ezért nem kerül elé még egy perjel.

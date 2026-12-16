@@ -1,0 +1,21 @@
+---
+description: Every SQL statement starts with an mgw2 API comment naming the endpoint
+alwaysApply: true
+---
+
+# SQL végpont-komment
+
+Minden MariaDB-nek küldött utasítás első sora:
+
+```sql
+-- mgw2 API messages_search
+SELECT ...
+```
+
+A `--` után szóköz van. A név az `api/*.php` fájl neve kiterjesztés nélkül, csak `[a-z0-9_]`.
+
+Az `api/*.php` a `library.inc.php` betöltése után azonnal meghívja: `mgw2_api('messages_search')`. Közös lib (`lib/`, `library.inc.php`) nem égeti bele a nevet: a hívó végponté kerül a kommentbe, akkor is, ha ugyanaz a SQL két végpontról fut.
+
+A `db()->prepare()`, a `db()->query()` és a `db()->multi_query()` a `mgw2_sql()`-lel teszi elé a sort. Nyers `mysqli` hívással nem megy ki jelöletlen utasítás. A `db()` `Mgw2Db`-t ad vissza.
+
+Belső `--` komment a törzsben maradhat. Allekérdezés külön jelölést nem kap: egy utasítás, egy fejléc. Ha a név hiányzik, a komment `-- mgw2 API unknown`, és a `db` csatorna egyszer naplóz.

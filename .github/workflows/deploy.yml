@@ -1,0 +1,34 @@
+# Push a mainre → GitHub SSH-zik a szerverre → ott lefut
+# /local/bin/mgw2-deploy.sh (git fetch + reset --hard origin/main).
+#
+# A szerver authorized_keys-ében a kulcshoz command= van kötve, ezért
+# ez a kapcsolat NEM ad interaktív root shellt, csak a deploy scriptet.
+name: Deploy to mgw2
+
+on:
+  push:
+    branches:
+      - main
+
+concurrency:
+  group: mgw2-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger server-side deploy over SSH
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.DEPLOY_HOST }}
+          username: ${{ secrets.DEPLOY_USER }}
+          key: ${{ secrets.DEPLOY_SSH_KEY }}
+          # Ha a szerveren az SSH nem a szokásos 22-es porton fut,
+          # állítsd be a DEPLOY_PORT secretet (GitHub → Settings → Secrets
+          # and variables → Actions) — ha nincs kitöltve, 22 az alapérték.
+          port: ${{ secrets.DEPLOY_PORT || 22 }}
+          # A szerver command= miatt ez a remote parancs figyelmen kívül
+          # marad; a kapcsolat maga indítja a /local/bin/mgw2-deploy.sh-t.
+          script: true
+          timeout: 60s

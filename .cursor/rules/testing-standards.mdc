@@ -1,0 +1,12 @@
+---
+description: Testing expectations for changes made in this project
+alwaysApply: true
+---
+
+# Testing Expectations
+
+- Write a test for every new feature or change.
+- Always run the existing tests after making a change.
+- Never leave a failing/red test in the final response.
+- If there is no automated test for a given part of the code, describe how
+  it can be tested manually.

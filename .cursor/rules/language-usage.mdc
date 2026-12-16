@@ -1,0 +1,21 @@
+---
+description: Language conventions for code, comments, and commit messages in this project
+alwaysApply: true
+---
+
+# Language Usage
+
+- Code identifiers (variable/function/class names) must be in English.
+- File names must also be in English (e.g. `login.php`, not
+  `check_belepes.php`).
+- Code comments must be written in Hungarian.
+
+# Commit Messages
+
+- Follow the Conventional Commits format (`feat:`, `fix:`, `docs:`,
+  `refactor:`, `test:`, `chore:`, etc.) — the type prefix is always in
+  English, per convention.
+- The commit description itself may be written in Hungarian or English
+  (either is acceptable) — pick whichever fits the context/team.
+- Keep it to a short, one-line summary; add a longer body only when the
+  change genuinely needs extra explanation.

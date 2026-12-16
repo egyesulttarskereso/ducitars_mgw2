@@ -1,0 +1,13 @@
+.env
+config.local.php
+secrets/*
+!secrets/.htaccess
+vendor/
+*.log
+logs/*.tgz
+logs/pair_quiz_outdated.json
+logs/pair_quiz_outdated.txt
+logs/pair_quiz_new.json
+logs/pair_quiz_new.txt
+logs/pair_quiz_new_insert.txt
+.DS_Store

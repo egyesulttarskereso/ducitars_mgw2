@@ -1,0 +1,78 @@
+---
+description: Target PHP/MySQL runtime constraints, API/response conventions, and character encoding rules for this project
+alwaysApply: true
+---
+
+# Target Environment
+
+- **Target Environment (2026-09-21 óta): PHP 8.5 és aktuális/legfrissebb
+  stabil MariaDB**, Debian Linux szerver. Ez felülírja a korábbi PHP
+  5.6.40 / MySQL 5.1.73 célt — a régi kód (ami PHP 5.6-kompatibilis
+  stílusban lett írva) továbbra is helyesen fut PHP 8.5-ön is, de **új
+  kódnál mostantól szabadon használhatók a PHP 7.0–8.5 közötti nyelvi
+  elemek** (scalar/return type deklarációk, `??`/`??=`, named arguments,
+  `match`, enum-ok, readonly property, `str_starts_with()`/`str_contains()`,
+  `random_bytes()`, konstruktor property promotion, stb.) — nincs többé
+  PHP 5.6-os tiltólista.
+- Ha valamelyik meglévő fájl PHP 5.6-kompatibilitási okból választott egy
+  körülményesebb megoldást (pl. AES-256-CBC+HMAC GCM helyett, mert a GCM
+  `$tag` paramétere csak PHP 7.1+-tól elérhető), ez már NEM indokolt
+  korlátozás — ha módosítod/újraírod az érintett kódot, érdemes
+  egyszerűsíteni a modern PHP 8.5-ös megoldásra, de meglévő, jól működő
+  kódot emiatt önmagában nem kell visszamenőleg átírni, hacsak a
+  felhasználó másképp nem kéri.
+- Adatbázis: MariaDB (aktuális, nem MySQL 5.1) — a `mysqli`/PDO driverek
+  ugyanúgy működnek, a prepared statement-es szabályok változatlanok.
+
+# API / Response Conventions
+
+- Output responses strictly as clean API endpoint functions returning JSON
+  output using `json_encode()`.
+- Always handle MySQL/MariaDB queries safely (PDO or mysqli with prepared
+  statements).
+- When rewriting/migrating an existing (legacy) PHP script, unless
+  explicitly told otherwise, the rewritten endpoint must output JSON
+  (`json_encode()`), even if the original script didn't.
+- Continuously maintain living documentation of every API endpoint's
+  expected request/response contract (`.docs/openapi.yaml` — see
+  `README.md`): input parameters and their types/required-ness, response
+  fields and their types, and any other detail relevant for a client
+  consuming the API. This documentation is authoritative for a separate
+  mobile app project (`ducitars-mobilapp`, sibling repo checked out
+  next to this one on disk) that communicates with these endpoints, so
+  update it in the same change whenever an endpoint is added or modified —
+  never leave it stale.
+- The mobile app repo reads `.docs/openapi.yaml` directly from this repo's
+  working tree via its own Cursor rule (relative sibling path) — it is not
+  copied/pushed anywhere separately. This means even *uncommitted* edits
+  here are immediately visible there; keep the file in a consistent state
+  rather than leaving it mid-edit if you expect the other repo to be worked
+  on in parallel.
+
+# Code Style
+
+- Code should be compact, fast, and understandable — favor simple solutions.
+
+# Configuration
+
+- Configuration settings (constants only, no functions) live in
+  `config.inc.php`.
+- General-purpose helper functions (DB connection, `json_response()`,
+  charset conversion, rate limiting, `require_api_key()`, etc.) live in
+  `library.inc.php`, not in `config.inc.php`.
+- Application-level logging (DB errors, rate limit/lockout
+  triggers, etc.) must use `app_log(string $channel, string $message)`
+  (writes to `logs/{channel}-{date}.log`) instead of raw `error_log()` —
+  see README.md "Naplózás" section. Timestamps are Europe/Budapest wall
+  time. Failed login attempts are not file-logged; they stay in the
+  `login_log` table. Log ONLY errors/problems, never successful/normal
+  events. Keep `$message` compact (one line, only the most essential
+  info) but still self-explanatory on its own. Never log passwords or
+  other secrets.
+
+# Character Encoding
+
+- The server's default text encoding (`default_charset`) is ISO-8859-2, and
+  the database fields are also ISO-based, typically `latin1_swedish_ci`.
+  Therefore, continuous UTF-8 <-> ISO-8859-2 conversion is required at the
+  input/output boundaries.

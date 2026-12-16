@@ -1,0 +1,52 @@
+<?php
+/**
+ * Bemásolható példa a www.ducitars.hu PHP 5.6 kódjába.
+ * Ez a fájl nem végpont. A kiterjesztése nem .php, hogy a document root
+ * alatt ne fusson le. A mgw2 nem tölti be.
+ *
+ * Az $apiKey ugyanaz az X-API-KEY, mint a mobilappnál.
+ * A hívás a beszúrás után megy, a választ nem kell figyelni.
+ * Csak akkor hívd, ha a küldő nem a címzett.
+ *
+ * Levél beszúrása után, a címzettnek, a küldő id-jával.
+ * A partner_id nélkül a navigáció csak /uzeneteim, a nyitott szál nem frissül.
+ *   mgw2_badge_push('https://mgw2.ducitars.hu/badge_push_mail', $apiKey, $recipientId, $senderId);
+ *
+ * Olvasás után, ha legalább egy bejövő Unread Read lett.
+ * A member_id a levél küldője, a partner_id az olvasó.
+ *   mgw2_badge_push('https://mgw2.ducitars.hu/badge_push_thread', $apiKey, $senderId, $readerId);
+ *
+ * event_log beszúrása után, a whom-mal:
+ *   mgw2_badge_push('https://mgw2.ducitars.hu/badge_push_event', $apiKey, $whomId);
+ *
+ * Adatlap-megtekintés után, a megnez sor beszúrása után.
+ * A member_id a megtekintett tag, a partner_id a néző.
+ *   mgw2_badge_push('https://mgw2.ducitars.hu/badge_push_seen', $apiKey, $memberId, $viewerId);
+ */
+
+function mgw2_badge_push($url, $apiKey, $memberId, $partnerId = 0)
+{
+    if (!function_exists('curl_init')) {
+        return;
+    }
+    $ch = curl_init($url);
+    if ($ch === false) {
+        return;
+    }
+    $body = '{"member_id":' . (int) $memberId;
+    if ((int) $partnerId > 0) {
+        $body .= ',"partner_id":' . (int) $partnerId;
+    }
+    $body .= '}';
+    curl_setopt($ch, CURLOPT_POST, 1);
+    curl_setopt($ch, CURLOPT_POSTFIELDS, $body);
+    curl_setopt($ch, CURLOPT_RETURNTRANSFER, 1);
+    curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 1);
+    curl_setopt($ch, CURLOPT_TIMEOUT, 1);
+    curl_setopt($ch, CURLOPT_HTTPHEADER, array(
+        'Content-Type: application/json',
+        'X-API-KEY: ' . $apiKey,
+    ));
+    curl_exec($ch);
+    curl_close($ch);
+}

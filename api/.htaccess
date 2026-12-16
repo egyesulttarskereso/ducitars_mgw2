@@ -1,0 +1,6 @@
+# A gyökér rewrite a szép URL-t ide irányítja. A mod_php a kezelőt az
+# eredeti, kiterjesztés nélküli URL-ről választja, és a forrást küldi ki.
+# A végleges .php fájl könyvtárában a kezelőt újra PHP-ra állítjuk.
+<FilesMatch "\.php$">
+    SetHandler application/x-httpd-php
+</FilesMatch>

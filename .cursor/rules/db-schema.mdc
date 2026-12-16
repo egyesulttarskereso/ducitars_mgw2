@@ -1,0 +1,14 @@
+---
+description: Ahol SQL vagy táblaséma kell, a .docs/schema export a forrás
+alwaysApply: true
+---
+
+# Adatbázis-séma
+
+Táblanév, oszlop vagy index előtt olvasd a [`.docs/schema/README.md`](.docs/schema/README.md) fájlt, és a hozzá tartozó `.sql` exportot. Ezek phpMyAdmin szerkezet-dumpok, adat nélkül, a `paromdb2` MySQL 5.1.73 példányról (2026-09-24).
+
+A `ducitars_mail` és a `ducitars_contacts` két fájl (`*_2.sql` a folytatás). A `parom_distances` 3845 egyforma táblája közül csak a `from_1` van exportálva.
+
+## Táblamotor
+
+Ebben a projektben minden új tábla `MyISAM`, `latin1`. Új `CREATE TABLE` nem használ `InnoDB`-t. A `ducitars_logs.spam_alert_day` is `MyISAM`.

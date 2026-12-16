@@ -1,0 +1,23 @@
+---
+description: .env.example változásnál soronként jelezni, mit kell átvinni az éles .env-be
+alwaysApply: true
+---
+
+# .env.example változás jelentése
+
+Ha a `.env.example` fájlba írsz, módosítasz vagy törölsz, a felhasználónak szóló válaszban sorold fel a diffet, hogy az éles `.env` kézzel frissíthető legyen.
+
+Minden érintett sornál:
+
+- a sorszám a `.env.example`-ben a szerkesztés után,
+- a művelet: új, módosított vagy törölt,
+- a kulcs neve,
+- az új sor teljes szövege (törlésnél a régi sor).
+
+Példa:
+
+- 42. sor, új: `MAIL_FROM=noreply@example.com`
+- 18. sor, módosított: `DB_SLAVE_HOST=127.0.0.1`
+- 7. sor, törölt: `LEGACY_FLAG=1`
+
+A titkot tartalmazó értékeket a `.env.example` mintájával írd (üres vagy helyettesítő), ne az éles `.env` tartalmával. Ha a fájl nem változott, ezt a listát ne írd ki.

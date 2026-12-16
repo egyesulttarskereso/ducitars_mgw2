@@ -1,0 +1,60 @@
+---
+description: When to auto-commit and auto-push without asking, for the live GitHub webhook -> server sync
+alwaysApply: true
+---
+
+# Auto-commit + auto-push for migrated PHP scripts
+
+The user tests migrated/rewritten endpoints on the real server, which
+syncs from GitHub via a webhook on push. Two distinct triggers:
+
+## Explicit "pushold" ("push it") command
+
+If the user explicitly says just "pushold" (or equivalent), with no
+further scoping: commit **everything** currently pending/uncommitted —
+rules, docs, tests, code, all of it — nothing gets left out. You decide
+how to split it into one or more commits (logical grouping, Conventional
+Commits messages per `language-usage.mdc`), then push to `master`.
+
+If the user instead scopes it (e.g. "pushold csak a login.php-t"), respect
+that narrower scope instead.
+
+## Implicit/automatic trigger (no explicit command from the user)
+
+Without the user saying "pushold", **commit AND push automatically,
+without asking first**, but only within this narrower scope:
+
+## In scope (auto-commit + auto-push)
+
+- A migrated/rewritten legacy PHP script and everything needed to make it
+  work: `api/*.php` endpoint files, `library.inc.php`, `config.inc.php`,
+  `.htaccess`, `lib/*.php`.
+- Directly-related doc updates that MUST ship in the same change per other
+  rules (e.g. `.docs/openapi.yaml` when an endpoint's contract changes —
+  see `php-environment.mdc`).
+
+## Out of scope (do NOT auto-commit these — ask first, or leave staged/uncommitted)
+
+- `.cursor/rules/*.mdc` changes.
+- `README.md`, `AUTH.md`, or other standalone documentation not required
+  by the endpoint change itself.
+- `tests/` changes that aren't strictly needed to validate the script just
+  finished.
+- Anything unrelated to the specific script currently being migrated.
+
+If a single turn touches both in-scope and out-of-scope files, split it:
+commit+push only the in-scope files; leave the rest uncommitted (or ask).
+
+## When to commit
+
+One commit **per finished migrated script/endpoint** — i.e. once that
+endpoint's own manual/automated tests pass (per `testing-standards.mdc`),
+not after every small intermediate edit.
+
+## How
+
+- Branch: push directly to `master` (single-branch repo).
+- Commit message: Conventional Commits format per `language-usage.mdc`
+  (English type prefix, Hungarian or English description).
+- Before pushing: re-verify nothing broken (lint / existing tests) —
+  never push a known-broken script since it goes live via the webhook.

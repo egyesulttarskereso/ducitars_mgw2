@@ -1,0 +1,1581 @@
+# ============================================================================
+# LEGACY REFERENCE — a régi (v1, www.ducitars.hu / mgw.ducitars.hu) globális
+# library.inc.php-je, VÁLTOZTATÁS NÉLKÜL átemelve, csak tájékoztató jelleggel.
+#
+# FONTOS:
+#   - Ez a fájl SZÁNDÉKOSAN nem .php kiterjesztésű, hogy semmiképp ne
+#     kerülhessen bele a webszerver által futtatott kódba, ha a teljes repo
+#     felkerül a document rootba.
+#   - NEM az MGW2 kódbázis része, NEM kell integrálni/lefordítani/átírni —
+#     kizárólag kontextusként szolgál a régi PHP-kód működésének
+#     megértéséhez, amikor a felhasználó valódi, meglévő fájlokat küld át.
+#   - Számos itt lévő minta (pl. hardkódolt titkosítási kulcs az
+#     encrypt_decrypt() függvényben, közvetlen SQL string-interpoláció)
+#     NEM követendő az MGW2-ben — lásd .cursor/rules/security-standards.mdc.
+# ============================================================================
+
+<?php
+ # Main Library
+ function switch_db($forcedb3=false)  // veletlenszeruen valaszt egy slave-et
+  {
+   global $db_server,$db_user,$db_password,$db_main,$db_main_dbname,$db2_server,$db2_user,$db2_password,$db_main;
+   global $db3_server,$db3_user,$db3_password,$db_main;
+   global $db_main;
+   
+   //  if (isset($_SESSION['vipstatus']) and  $_SESSION['vipstatus']=="vip") return true;
+
+   if ($forcedb3)
+    {
+   	 $db_main = new mysqli($db3_server, $db3_user, $db3_password, $db_main_dbname);
+	 if ($db_main->connect_errno) die(do_log(__FILE__." (".__LINE__.") ".$db_main->connect_error,"mysql_error.log"));    
+     return true;
+    } 
+
+   //if (date("G")<2 or date("G")>5) // ejjel ne menjen a slave mert backupol
+    {
+     $rand=mt_rand(1,100); 
+	 if ($rand<=88) {
+   	   $db_main = new mysqli($db3_server, $db3_user, $db3_password, $db_main_dbname);
+	   if ($db_main->connect_errno) die(do_log(__FILE__." (".__LINE__.") ".$db_main->connect_error,"mysql_error.log")); 
+      }
+    } // end of if (date("G")<2 and date("G")>5)
+
+   if (!$db_main) {
+    $db_main = new mysqli($db_server,$db_user,$db_password) or die(do_log(__FILE__." (".__LINE__.") ".$db_main->error,"mysql_error.log")); 
+    $db_main->select_db($db_main_dbname) or die($db_main->error);  
+   }
+		
+  } //function switch_db($forcedb3=false)
+
+  
+ function reset_db()  // visszaall fo DB-re
+  {
+   global $db_server,$db_user,$db_password,$db_main,$db_main_dbname;
+
+   $db_main = new mysqli($db_server,$db_user,$db_password) or die(do_log(__FILE__." (".__LINE__.") ".$db_main->error,"mysql_error.log")); 
+   $db_main->select_db($db_main_dbname) or die($db_main->error);
+  }
+
+ function set_list_array($enum)
+  {
+   $return=array();
+   if ($enum=="")
+    return "- nincs kitöltve -";
+    
+   $enum        = preg_replace('#\\)$#', '', $enum);
+   $enum        = explode(',', $enum);
+   $enum_cnt    = count($enum); 
+        
+   for ($j = 0; $j < $enum_cnt; $j++)
+    {
+     // Removes automatic MySQL escape format
+     $enum_atom = str_replace('\'\'', '\'', str_replace('\\\\', '\\', $enum[$j]));
+     $enum_atom=str_replace("&#337;","õ",$enum_atom);
+     $enum_atom=str_replace("&#369;","û",$enum_atom);
+     $return[]=$enum_atom;
+    } // end for 
+   return $return;
+  } // end function 
+  
+ function getext($filename)
+  {
+    if (strrpos($filename,".")!=0)
+    {$ext=substr ($filename,strrpos($filename,".")+1,strlen($filename)-strrpos($filename,".")-1); }
+    else {$ext="";}
+   return ".$ext";
+  }  
+  
+ # This function gets possible values from an ENUM type database column and outputs a HTML SELECT
+ function enum_select($table_name,$column_name,$selected="",$db_name,$style="",$class="")
+  {
+   global $template_dir;
+   //if (file_exists($template_dir."/enum_select_cache_".$table_name."_".$column_name.".txt"))
+   // {
+   //  return @unserialize(join(file($template_dir."/"."enum_select_cache_".$table_name."_".$column_name.".txt")));
+   // }
+   //  else
+    {
+	   $return = "<select name='edt_".$column_name."' style=\"".$style."\" class=\"".$class."\">\n";
+	   $res_select=mysql_query("SHOW COLUMNS FROM $table_name LIKE '$column_name'",$db_name) or die(do_log(__FILE__." (".__LINE__.") ".mysql_error(),"mysql_error.log"));
+	   $select=mysql_result($res_select,0,1);
+	   $enum        = str_replace('enum(', '', $select);
+	   $enum        = preg_replace('#\\)$#', '', $enum);
+	   $enum        = explode('\',\'', substr($enum, 1, -1));
+	   $enum_cnt    = count($enum); 
+	        
+	   for ($j = 0; $j < $enum_cnt; $j++)
+	    {
+	     // Removes automatic MySQL escape format
+	     $enum_atom = str_replace('\'\'', '\'', str_replace('\\\\', '\\', $enum[$j]));
+	     $return .= '<option value="' . urlencode($enum_atom) . '"';
+	     if ($enum_atom==$selected) $return .= " selected";
+	     $enum_atom=str_replace("&#337;","õ",$enum_atom);
+	     $enum_atom=str_replace("&#369;","û",$enum_atom);
+	     $return .= '>' . myhtmlspecialchars($enum_atom) . '</option>' . "\n";
+	    } // end for 
+	   $return .= "</select>\n";
+	   
+	   //$f=fopen($template_dir."/enum_select_cache_".$table_name."_".$column_name.".txt","w+");
+	   //fwrite($f,serialize($return));
+	   //fclose($f);
+	   
+	   return $return;
+    } // else if
+  } // end function
+
+  # This function returns a HTTP POST, GET, or Cookie variable
+  function http_var($var,$cookie=false,$cookie_pre="_")
+   {
+    global $mk;
+    $return=false;
+    
+    if (isset($mk[$var]) and $cookie)
+     @$return=urldecode($mk[$var]);
+    else
+     {
+      @$return=urldecode($_REQUEST["$var"]);
+      if ($cookie) $mk[$var]=$return;
+     }
+  
+    return $return;
+   }
+   
+  function http_var_nodecode($var,$cookie=false,$cookie_pre="_")
+   {
+    global $mk;
+    $return=false;
+   
+    if (isset($mk[$var]) and $cookie)
+     @$return=$mk[$var];
+    else
+     {
+      @$return=$_REQUEST["$var"];
+      if ($cookie) $mk[$var]=$return;
+     }
+
+    return $return;
+   }   
+   
+  # This function returns a HTTP POST, GET variable
+  function http_gpvar($var,$cookie=false,$cookie_pre="_")
+   {
+    global $mk;
+    $return=false;
+
+    if (isset($mk[$var]) and $cookie)
+     @$return=urldecode($mk[$var]);
+    else
+     {
+      @$return=urldecode($_GET["$var"]);
+      if ($cookie) $mk[$var]=$return;
+     }
+     
+    if (!$return)
+     {
+      if (isset($mk[$var]) and $cookie)
+       @$return=urldecode($mk[$var]);
+      else
+       {
+        @$return=urldecode($_POST["$var"]);
+        if ($cookie) $mk[$var]=$return;
+       }
+     }
+     
+    return $return;
+   }   
+     
+  # E-mail checker script
+  function check_email($mail)
+   {
+    if (strpos($mail,"nepwk.com")!==false or
+    	strpos($mail,"nincsmail.hu")!==false or
+    	strpos($mail,"mpp.hu")!==false or
+    	strpos($mail,"failmail.eu")!==false or
+    	strpos($mail,"no-spam.hu")!==false
+       )
+     return false;
+   
+    if (!filter_var($mail, FILTER_VALIDATE_EMAIL)) return false;
+ 
+    $atIndex = strrpos($mail, "@");
+    $domain = substr($mail, $atIndex+1);
+   
+    //if(!ereg("^([0-9,a-z,A-Z]+)([.,_,-]([0-9,a-z,A-Z]+))*[@]([0-9,a-z,A-Z]+)([.,_,-]([0-9,a-z,A-Z]+))*[.]([0-9,a-z,A-Z]){2}([0-9,a-z,A-Z])?([0-9,a-z,A-Z])?$",$mail))
+   if (!checkdnsrr($domain,"MX"))
+     return false; // not valid mail addr
+    else
+     return true;  // valid addr
+   }
+   
+  // Check whether IP is available and whether it's banned or not (muzso, 2009.02.28)
+  // muzso, 2009.05.24
+  // Returns FALSE only if IP is in correct format (for an IPv4 address) and is banned
+  function check_ip_address($ip_address = NULL)
+   {
+     $ret = TRUE;
+     
+     if ($ip_address === NULL) {
+       // REMOTE_ADDR is the only creditable source for the client IP
+       // HTTP_X_FORWARDED_FOR and HTTP_CLIENT_IP can contain anything.
+       $ip_address = getenv( "REMOTE_ADDR" );
+       $ip_address = $ip_address === FALSE ? "" : trim($ip_address);
+     } else {
+       $ip_address = trim($ip_address);
+     }
+
+     // begin Balazs 20010jan31
+     if (
+         $ip_address=="66.249.81.186"
+        )
+        return true;
+     // end Balazs 20010jan31
+     
+     // echo "IP_ADDR: " . $ip_address . "<br/>";
+     
+     // the regular expression matches IPv4 format exactly (ie. four integer numbers -each between 0 and 255- separated by dots)
+     if (strlen($ip_address) > 0 && preg_match("/^(\d|[1-9]\d|1\d{2}|2([0-4]\d|5[0-5]))(\.(\d|[1-9]\d|1\d{2}|2([0-4]\d|5[0-5]))){3}$/", $ip_address) > 0) {
+       // Senegal spammerek, 2007 aug 15
+       // (javitva 2007 okt 27)
+       // (javitva 2008 dec 12)
+       $ip_parts = explode(".", $ip_address);
+       // this should always evaluate as TRUE
+       if (count($ip_parts) == 4) {
+         $ip1 = $ip_parts[0];
+         $ip2 = $ip_parts[1];
+         $ip3 = $ip_parts[2];
+         $ip4 = $ip_parts[3];
+         // Source for ranges:
+         // http://www.proxyserverprivacy.com/ipaddress_range.php
+         if (
+           1 == 0
+           // Senegal (verified: 2009.05.28, muzso)
+           || ($ip1 == 41 && $ip2 == 208 && $ip3 >= 128 && $ip3 <= 191)
+           || ($ip1 == 41 && $ip2 == 214 && $ip3 <= 127)
+           || ($ip1 == 41 && $ip2 == 138 && $ip3 == 89)
+           || ($ip1 == 41 && $ip2 == 219 && $ip3 <= 63)
+           || ($ip1 == 64 && $ip2 == 182 && $ip3 == 63 && $ip4 >= 133 && $ip4 <= 141)
+           || ($ip1 == 69 && $ip2 == 13 && $ip3 == 133 && $ip4 >= 138 && $ip4 <= 146)
+           || ($ip1 == 69 && $ip2 == 13 && $ip3 == 190 && $ip4 >= 244 && $ip4 <= 252)
+           || ($ip1 == 80 && $ip2 == 84 && $ip3 == 25 && $ip4 >= 48 && $ip4 <= 63)
+           || ($ip1 == 82 && $ip2 == 206 && $ip3 == 180)
+           || ($ip1 == 82 && $ip2 == 206 && $ip3 == 180 && $ip4 >= 128)
+           || ($ip1 == 82 && $ip2 == 206 && $ip3 == 249 && $ip4 >= 64 && $ip4 <= 95)
+           || ($ip1 == 92 && $ip2 == 39 && $ip3 == 112 && $ip4 <= 127)
+           || ($ip1 == 193 && $ip2 == 219 && $ip3 == 250 && $ip4 >= 176 && $ip4 <= 191)
+           || ($ip1 == 193 && $ip2 == 219 && $ip3 == 250 && $ip4 >= 208 && $ip4 <= 239)
+           || ($ip1 == 193 && $ip2 == 220 && $ip3 == 72 && $ip4 >= 248)
+           || ($ip1 == 194 && $ip2 == 117 && $ip3 == 53 && $ip4 <= 127)
+           || ($ip1 == 196 && $ip2 == 1 && $ip3 >= 92 && $ip3 <= 100)
+           || ($ip1 == 196 && $ip2 == 207 && $ip3 >= 192)
+           || ($ip1 == 210 && $ip2 == 7 && $ip3 == 112 && $ip4 >= 16 && $ip4 <= 23)
+           || ($ip1 == 213 && $ip2 == 154 && $ip3 >= 64 && $ip3 <= 95)
+           || ($ip1 == 216 && $ip2 == 139 && $ip3 >= 166)
+           // Russian Federation
+           // (az alabbi tartomanybol tobb "dating scammer" is jott)
+           || ($ip1 == 91 && $ip2 == 144 && $ip3 == 161)
+         ) {
+           $ret = FALSE;
+         }
+       }
+     }
+     
+     return $ret;
+  }
+
+ function check_mobile_num($num)
+  {
+    if (substr($num,0,4)=="3660" and preg_match("^[0-9]{10}$",$num)!=0)
+     return true;
+    elseif ((substr($num,0,4)=="3620" or substr($num,0,4)=="3630" or substr($num,0,4)=="3670" or substr($num,0,4)=="3631" or substr($num,0,4)=="3650") and preg_match('/^[0-9]{11}+$/', $num) and ($num!="36201111111"))
+     return true;
+    else return false; 
+  }   
+  
+  # Password randomizer script
+  function new_psw()
+   {
+    $result="";
+    //mt_srand ((double) microtime() * 1000000);
+    $charset="0123456789";
+    for ($i=0;$i<4;$i++)
+     {
+      $index=mt_rand(0,(strlen($charset)-1));
+      $result=$result.$charset[$index];
+     }
+     return $result;
+    }   
+
+function fine_date($date,$onlydate=false)
+ {
+  if ($date=="0000-00-00 00:00:00")
+   return "- nincs adat -";
+   
+  $myrow=getdate(strtotime($date));
+  $dat=$myrow['year'].".";
+  switch($myrow['mon'])
+   {
+    case 1: $dat.=' január '; break;
+    case 2: $dat.=' február '; break;
+    case 3: $dat.=' március '; break;
+    case 4: $dat.=' április '; break;
+    case 5: $dat.=' május '; break;
+    case 6: $dat.=' június '; break;
+    case 7: $dat.=' július '; break;
+    case 8: $dat.=' augusztus '; break;
+    case 9: $dat.=' szeptember '; break;
+    case 10: $dat.=' október '; break;
+    case 11: $dat.=' november '; break;
+    case 12: $dat.=' december '; break;
+   }     
+  $dat.=$myrow['mday'].".";
+  if ($onlydate==false)
+   {
+    if ($myrow['hours']!=0 || $myrow['minutes']!=0 || $myrow['seconds']!=0)
+     $dat.=" ".(strlen($myrow['hours'])==1?"0".$myrow['hours']:$myrow['hours']).":".(strlen($myrow['minutes'])==1?"0".$myrow['minutes']:$myrow['minutes']).":".(strlen($myrow['seconds'])==1?"0".$myrow['seconds']:$myrow['seconds']);
+   }
+    
+  return($dat);
+ }
+
+function fine_date_digit($date,$onlydate=false)
+ {
+  if ($date=="0000-00-00 00:00:00")
+   return "- nincs adat -";
+   
+  $myrow=getdate(strtotime($date));
+  if ($myrow['mon']<10) $myrow['mon']="0".$myrow['mon'];
+  if ($myrow['mday']<10) $myrow['mday']="0".$myrow['mday'];  
+  $dat=$myrow['year'].". ".$myrow['mon'].". ".$myrow['mday'].".";
+  if ($onlydate==false)
+   {
+    if ($myrow['hours']!=0 || $myrow['minutes']!=0 || $myrow['seconds']!=0)
+     $dat.=" ".(strlen($myrow['hours'])==1?"0".$myrow['hours']:$myrow['hours']).":".(strlen($myrow['minutes'])==1?"0".$myrow['minutes']:$myrow['minutes']).":".(strlen($myrow['seconds'])==1?"0".$myrow['seconds']:$myrow['seconds']);
+   }
+  return($dat);
+ }   
+ 
+function fine_date_onlyhour($date)
+ {
+  if ($date=="0000-00-00 00:00:00")
+   return "- nincs adat -";
+  
+  $dat="";
+  $myrow=getdate(strtotime($date));
+  if ($myrow['hours']!=0 || $myrow['minutes']!=0 || $myrow['seconds']!=0)
+   $dat.="".(strlen($myrow['hours'])==1?"0".$myrow['hours']:$myrow['hours']).":".(strlen($myrow['minutes'])==1?"0".$myrow['minutes']:$myrow['minutes']);
+  return($dat);
+ }   
+
+function fine_date_onlydayhourmin($date)
+ {
+  if ($date=="0000-00-00 00:00:00")
+   return "- nincs adat -";
+   
+  $myrow=getdate(strtotime($date));
+  $dat=$myrow['year'].".";
+  switch($myrow['mon'])
+   {
+    case 1: $dat.=' január '; break;
+    case 2: $dat.=' február '; break;
+    case 3: $dat.=' március '; break;
+    case 4: $dat.=' április '; break;
+    case 5: $dat.=' május '; break;
+    case 6: $dat.=' június '; break;
+    case 7: $dat.=' július '; break;
+    case 8: $dat.=' augusztus '; break;
+    case 9: $dat.=' szeptember '; break;
+    case 10: $dat.=' október '; break;
+    case 11: $dat.=' november '; break;
+    case 12: $dat.=' december '; break;
+   }     
+  $dat.=$myrow['mday'].".";
+
+  if ($myrow['hours']!=0 || $myrow['minutes']!=0 || $myrow['seconds']!=0)
+   $dat.=" ".(strlen($myrow['hours'])==1?"0".$myrow['hours']:$myrow['hours']).":".(strlen($myrow['minutes'])==1?"0".$myrow['minutes']:$myrow['minutes']);
+    
+  return($dat);
+ }
+
+ function timeago($referencedate=0, $timepointer='', $measureby='d', $autotext=true){    ## Measureby can be: s, m, h, d, or y
+    if($timepointer == '') $timepointer = time();
+    $Raw = $timepointer-$referencedate;    ## Raw time difference
+    $Clean = abs($Raw);
+    $calcNum = array(array('s', 60), array('m', 60*60), array('h', 60*60*60), array('d', 60*60*60*24), array('y', 60*60*60*24*365));    ## Used for calculating
+    $calc = array('s' => array(1, 'second'), 'm' => array(60, 'minute'), 'h' => array(60*60, 'hour'), 'd' => array(60*60*24, 'day'), 'y' => array(60*60*24*365, 'year'));    ## Used for units and determining actual differences per unit (there probably is a more efficient way to do this)
+    
+    if($measureby == ''){    ## Only use if nothing is referenced in the function parameters
+        $usemeasure = 'd';    ## Default unit
+    
+        for($i=0; $i<count($calcNum); $i++){    ## Loop through calcNum until we find a low enough unit
+            if($Clean <= $calcNum[$i][1]){        ## Checks to see if the Raw is less than the unit, uses calcNum b/c system is based on seconds being 60
+                $usemeasure = $calcNum[$i][0];    ## The if statement okayed the proposed unit, we will use this friendly key to output the time left
+                $i = count($calcNum);            ## Skip all other units by maxing out the current loop position
+            }        
+        }
+    }else{
+        $usemeasure = $measureby;                ## Used if a unit is provided
+    }
+    
+    $datedifference_hour = floor($Clean/$calc['h'][0]);
+    /*
+    if ($datedifference_hour<24 and $Raw > 0)
+     $datedifference = round($Clean/$calc[$usemeasure][0]);    ## Rounded date difference
+    elseif ($datedifference_hour<24 and $Raw < 0)
+     $datedifference = round($Clean/$calc[$usemeasure][0]);    ## Rounded date difference
+    else*/
+     $datedifference = floor($Clean/$calc[$usemeasure][0]);    ## Rounded date difference
+    
+    if (date("Y-m-d")==date("Y-m-d",$referencedate))
+     $datedifference=0;
+
+    if (date("Y-m-d",time()+(1 * 24 * 60 * 60))==date("Y-m-d",$referencedate))
+     $datedifference=1;
+
+    if (date("Y-m-d",time()-(1 * 24 * 60 * 60))==date("Y-m-d",$referencedate))
+     $datedifference=1;
+    
+    if (date("Y-m-d",time()+(2 * 24 * 60 * 60))==date("Y-m-d",$referencedate))
+     $datedifference=2;
+
+    if (date("Y-m-d",time()-(2 * 24 * 60 * 60))==date("Y-m-d",$referencedate))
+     $datedifference=2;
+     
+    $prospect="";
+    if($autotext==true && ($timepointer==time())){
+        if($Raw < 0){
+            $prospect = 'nap múlva';
+        }else{
+            $prospect = 'napja';
+        }
+    }
+    
+    if($referencedate != 0){        ## Check to make sure a date in the past was supplied
+        if ($datedifference>=120)
+         {
+          if ($prospect=="napja") $ret="több mint 3 hónapja";
+          else $ret="több mint 3 hónap múlva";
+         } 
+        else
+ 		$ret=$datedifference . ' ' . $prospect;
+    
+        if ($ret=="0 nap múlva") $ret="ma";
+        elseif ($ret=="0 napja") $ret="ma";
+        elseif ($ret=="1 nap múlva") $ret="holnap";
+        elseif ($ret=="1 napja") $ret="tegnap";
+        
+        return($ret);
+    }else{
+        return '- nincs adat -';
+    }
+}
+
+ function timeago2($referencedate=0, $timepointer='', $measureby='d', $autotext=true){    ## Measureby can be: s, m, h, d, or y
+    if($timepointer == '') $timepointer = time();
+    
+	$Raw = $timepointer-$referencedate;    ## Raw time difference
+    $Clean = abs($Raw);
+    $calcNum = array(array('s', 60), array('m', 60*60), array('h', 60*60*60), array('d', 60*60*60*24), array('y', 60*60*60*24*365));    ## Used for calculating
+    $calc = array('s' => array(1, 'second'), 'm' => array(60, 'minute'), 'h' => array(60*60, 'hour'), 'd' => array(60*60*24, 'day'), 'y' => array(60*60*24*365, 'year'));    ## Used for units and determining actual differences per unit (there probably is a more efficient way to do this)
+    
+    if($measureby == ''){    ## Only use if nothing is referenced in the function parameters
+        $usemeasure = 'd';    ## Default unit
+    
+        for($i=0; $i<count($calcNum); $i++){    ## Loop through calcNum until we find a low enough unit
+            if($Clean <= $calcNum[$i][1]){        ## Checks to see if the Raw is less than the unit, uses calcNum b/c system is based on seconds being 60
+                $usemeasure = $calcNum[$i][0];    ## The if statement okayed the proposed unit, we will use this friendly key to output the time left
+                $i = count($calcNum);            ## Skip all other units by maxing out the current loop position
+            }        
+        }
+    }else{
+        $usemeasure = $measureby;                ## Used if a unit is provided
+    }
+    
+    $datedifference_hour = floor($Clean/$calc['h'][0]);
+     $datedifference = floor($Clean/$calc[$usemeasure][0]);    ## Rounded date difference
+    
+    if (date("Y-m-d")==date("Y-m-d",$referencedate))
+     $datedifference=0;
+
+    if (date("Y-m-d",time()+(1 * 24 * 60 * 60))==date("Y-m-d",$referencedate))
+     $datedifference=1;
+
+    if (date("Y-m-d",time()-(1 * 24 * 60 * 60))==date("Y-m-d",$referencedate))
+     $datedifference=1;
+    
+    if (date("Y-m-d",time()+(2 * 24 * 60 * 60))==date("Y-m-d",$referencedate))
+     $datedifference=2;
+
+    if (date("Y-m-d",time()-(2 * 24 * 60 * 60))==date("Y-m-d",$referencedate))
+     $datedifference=2;
+     
+    $prospect='';
+    if($autotext==true && ($timepointer==time())){
+        if($Raw < 0){
+            $prospect = 'nap múlva';
+        }else{
+            $prospect = 'napja';
+        }
+    }
+    
+    if($referencedate != 0){        ## Check to make sure a date in the past was supplied
+        if ($datedifference>=30 and $datedifference<60)
+         $ret="egy hónapja";
+        elseif ($datedifference>=60 and $datedifference<90)
+         $ret="két hónapja";
+        elseif ($datedifference>=90 and $datedifference<120)
+         $ret="három hónapja";
+        elseif ($datedifference>=120 /*and $datedifference<180*/)
+         $ret="több mint 3 hónapja";
+        else
+         $ret=$datedifference . ' ' . $prospect;
+    
+        if ($ret=="0 nap múlva") $ret="ma".", $datedifference_hour órája";
+        elseif ($ret=="0 napja") $ret="ma".", $datedifference_hour órája";
+        elseif ($ret=="1 nap múlva") $ret="holnap";
+        elseif ($ret=="1 napja") $ret="tegnap";
+        elseif ($ret=="2 napja") $ret="tegnapelõtt";
+       
+        if ($ret=="ma, 0 órája")
+         $ret="épp most";
+         
+        return($ret);
+    }else{
+        return '- nincs adat -';
+    }
+}
+
+function number_of_mails($n) {
+	if ($n==0) return "nincs";
+	else if ($n<=10) return $n;
+	else return "több mint 10";
+}
+
+function safestrtotime ($s) {
+       $basetime = 0;
+       if (preg_match ("/19(\d\d)/", $s, $m) && ($m[1] < 70)) {
+               $s = preg_replace ("/19\d\d/", 1900 + $m[1]+68, $s);
+               $basetime = 0x80000000 + 1570448;
+       }
+       return $basetime + @strtotime ($s);
+} 
+ 
+function removeaccents($string)
+ { 
+  return strtr($string, "¼¾ÀÁÂÃÄÅÆÇÈÉÊËÌÍÎÏÐÑÒÓÔÕÖØÙÚÛÜÝßàáâãäåæçèéêëìíîïðñòóôõöøùúûüýÿ", "YuAAAAAAACEEEEIIIIDNOOOOOOUUUUYsaaaaaaaceeeeiiiionoooooouuuuyy"); 
+ }
+
+function strtolower_hu($string)
+ {
+  $low=array("Á" => "á", "É" => "é", "Í" => "í", "Ó" => "ó", "Ú" => "ú", "Ü" => "ü", "Û" => "û", "Õ" => "õ", "Ö" => "ö");
+  return strtolower(strtr($string,$low));
+ }
+
+// this function loads/saves data from/into a cookie.
+function manage_cookie($cookiename)
+ {
+  if (http_gpvar($cookiename))
+   {
+    if (isset($_COOKIE[$cookiename]))
+    { 
+     if (http_gpvar($cookiename)!=$_COOKIE[$cookiename])
+      {
+       cookieHeader($cookiename,http_gpvar($cookiename),90);
+       ${$cookiename}=http_gpvar($cookiename);
+      } else
+         ${$cookiename}=$_COOKIE[$cookiename];
+    }
+    else
+     {
+      ${$cookiename}=http_gpvar($cookiename);
+      cookieHeader($cookiename,http_gpvar($cookiename),90); 
+     }
+    return ${$cookiename};
+   } else
+   {
+    if (isset($_COOKIE[$cookiename]))
+     return $_COOKIE[$cookiename];
+    else
+     return false;
+   }
+ }
+
+function cookieHeader($name, $value, $expDays=0, $expHours=0, $expMins=0, $expSecs=0, $manualExp=0) {
+ $exp = ($expDays * 86400) + ($expHours * 3600) + ($expMins * 60) + $expSecs;
+
+ setcookie($name,$value,time()+$exp,"/");
+ return true;
+}
+ 
+function custom_error($errmsg,$title="Rendszerüzenet",$backlink=true) {
+  $_SESSION['last_error_message']['message']=$errmsg;
+  $_SESSION['last_error_message']['title']=$title;
+  $_SESSION['last_error_message']['referer']=@$_SERVER['HTTP_REFERER'];
+  
+  header("location: /hiba");
+}
+
+function custom_error_without_header($errmsg,$title="Hibaüzenet",$backlink=true)
+ {
+  global $page, $otp, $base_href, $sess_skin, $title_addicional, $head_title;
+  
+//  include_once(dirname(__FILE__)."/config.inc.php");
+ 
+echo'<!doctype html>
+<html lang="en">
+<head>
+
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1,  user-scalable=no">
+<link href="https://fonts.googleapis.com/css?family=Montserrat:300,400,500,700,800&amp;subset=latin-ext" rel="stylesheet">
+<link rel="stylesheet" href="https://use.fontawesome.com/releases/v5.5.0/css/all.css" integrity="sha384-B4dIYHKNBt8Bc12p+WXckhzcICo0wtJAoU8YZTY5qE0Id1GSseTk6S+L3BlXeVIU" crossorigin="anonymous">
+
+<link rel="stylesheet" href="/dist/css/main.css">
+</head>
+<body class="page admin-page female">
+
+<section class="main">
+<div class="container">
+
+<div class="row">
+
+<div class="col-12">
+<div class="card">
+<div class="card-header">
+</div>
+<div class="card-body">
+<h5 class="card-title">'.$title.'</h5>
+<p class="card-text">'.$errmsg.'</p>
+'.($backlink?'<a href="javascript:history.go(-1);" class="btn btn-danger">Vissza</a><!-- .vissza -->':'').'
+</div>
+</div>
+</div>
+
+
+</div>
+</section>
+</body>
+</html>';
+ }
+
+function make_banner($zone,$x,$y)
+ {
+  if ($zone===false)
+   return("&nbsp;");
+  else
+   return("<script language=\"JavaScript\">
+            <!--
+             var ord=Math.round(Math.random()*100000000);
+             document.write('<iframe width=$x height=$y scrolling=no frameborder=0 marginwidth=0 noresize marginheight=0 vspace=0 hspace=0 src=\"http://ad.adverticum.net/html.prm?zona=$zone&ord='+ord+'\"><scr'+'ipt language=JavaScript src=\"http://ad.adverticum.net/js.prm?zona=$zone&nah=!ie&ord='+ord+'\"></scr'+'ipt></iframe>');
+             //-->
+            </script>
+             <noscript>
+             <iframe width=$x height=$y scrolling=no frameborder=0 marginwidth=0 noresize marginheight=0 vspace=0 hspace=0 src=\"http://ad.adverticum.net/html.prm?zona=$zone\"><a href=\"http://ad.adverticum.net/click.prm?zona=$zone&nah=!ie\" target=\"_top\"><img border=0 width=$x height=$y src=\"http://ad.adverticum.net/img.prm?zona=$zone&nah=!ie\" alt=\"Kattintson a hirdetésre!\"></a></iframe>
+            </noscript>");  
+ }
+ 
+ function do_log($txt,$log_to="",$dontemail=false)
+  {
+   global $logfile, $logdir, $sess_member_id;
+   
+   $txt=date("Y-m-d H:i:s")." ".$txt." IP: ".$_SERVER['REMOTE_ADDR']." UID: $sess_member_id\n";
+   
+   if ($log_to=="") $log_to=$logfile;
+   
+   if ($log_to=="mysql_error.log") {
+    //@error_log($txt."\nUSERAGENT: ".$_SERVER["HTTP_USER_AGENT"]."\nSESSION: ".svar_dump($_SESSION),3,$logdir."mysql_error_verbose.log");
+   }
+   
+   @error_log($txt,3,$logdir.$log_to);
+  
+  }
+   
+function svar_dump($vInput, $iLevel = 1)
+{
+$sReturn = "";
+
+if (is_int($vInput))
+{
+$sReturn = "int(".intval($vInput).")\n";
+}
+else if (is_float($vInput))
+{
+$sReturn = "float(".doubleval($vInput).")\n";
+}
+else if (is_string($vInput))
+{
+$sReturn = "string(";
+$sReturn .= strlen($vInput);
+$sReturn .= ") \"";
+$sReturn .= $vInput;
+$sReturn .= "\"\n";
+}
+else if (is_bool($vInput))
+{
+$sReturn = "bool(";
+$sReturn .= ($vInput) ? "true" : "false";
+$sReturn .= ")\n";
+}
+else if (is_array($vInput))
+{
+$sIndentExt = "";
+
+for ($i = 1; $i < $iLevel; $i++)
+{
+$sIndentExt .= " ";
+}
+// end for ()
+
+$sIndentInt = $sIndentExt."  ";
+
+$sReturn = "array(";
+$sReturn .= count($vInput);
+$sReturn .= ") {\n";
+
+reset($vInput);
+
+while (list($vKey, $vVal) = each($vInput))
+{
+$sReturn .= $sIndentInt."[";
+$sReturn .= (is_int($vKey)) ? "" : "\"";
+$sReturn .= $vKey;
+$sReturn .= (is_int($vKey)) ? "" : "\"";
+$sReturn .= "]=>\n".$sIndentInt;
+
+$sReturn .= svar_dump($vVal, ($iLevel + 1));
+}
+// end while ()
+
+$sReturn .= $sIndentExt."}\n";
+}
+// end if ()
+
+return $sReturn;
+}
+
+function unhtmlentities ($string)
+{
+    $trans_tbl = get_html_translation_table (HTML_ENTITIES);
+    $trans_tbl = array_flip ($trans_tbl);
+    return strtr ($string, $trans_tbl);
+}
+
+function ekezet_nelkul($text)
+{
+	$text=str_replace("á", "a", $text);
+	$text=str_replace("Á", "A", $text);
+	$text=str_replace("é", "e", $text);
+	$text=str_replace("É", "E", $text);
+	$text=str_replace("í", "i", $text);
+	$text=str_replace("Í", "I", $text);
+	$text=str_replace("ó", "o", $text);
+	$text=str_replace("Ó", "O", $text);
+	$text=str_replace("ö", "o", $text);
+	$text=str_replace("Ö", "O", $text);
+	$text=str_replace("õ", "o", $text);
+	$text=str_replace("ô", "o", $text);	
+	$text=str_replace("Õ", "O", $text);
+	$text=str_replace("Ô", "O", $text);
+	$text=str_replace("ú", "u", $text);
+	$text=str_replace("Ú", "U", $text);
+	$text=str_replace("ü", "u", $text);
+	$text=str_replace("Ü", "U", $text);
+	$text=str_replace("û", "u", $text);
+	$text=str_replace("Û", "U", $text);
+	//$text=str_replace("-", "", $text);
+	$text=str_replace("=", "", $text);
+	$text=str_replace(" ", "-", $text);
+	$text=str_replace(",", "-", $text);
+	$text=str_replace("<br>", "-", $text);
+	$text=str_replace("?", "", $text);
+	$text=str_replace(":", "", $text);
+	$text=str_replace(".", "", $text);
+	$text=str_replace("/", "", $text);
+	$text=str_replace("!", "", $text);
+	$text=str_replace("\\", "", $text);
+	$text=str_replace("(", "", $text);
+	$text=str_replace(")", "", $text);
+	$text=str_replace("[", "", $text);
+	$text=str_replace("]", "", $text);
+	$text=str_replace("{", "", $text);
+	$text=str_replace("}", "", $text);
+	$text=str_replace("*", "", $text);
+	$text=str_replace("#", "", $text);
+	$text=str_replace("&", "", $text);
+	$text=str_replace(";", "", $text);
+	$text=str_replace("%", "", $text);
+	$text=str_replace("'", "-", $text);
+	$text=substr($text,0,80);
+	return $text;
+}
+  
+function stripAccents($stripAccents){
+  return strtr($stripAccents,'aáâaäçeéeëiíîinoóôoöuúuüýyøàAÁÂAÄÇEÉEËIÍÎINOÓÔOÖUÚUÜÝØÀ','aaaaaceeeeiiiinooooouuuuyyrrAAAAACEEEEIIIINOOOOOUUUUYRR');
+}  
+
+function levelkuldes_old($email,$subject,$body,$headers,$isHTML=false,$attached_files=array()) {
+  global $template_dir,$info_mail_address,$info_mail_address2,$site_name,$noreply_mail_address;
+  global $db_server,$db_user,$db_password,$db_main_dbname,$db_logs_dbname,$logfile;
+  global $is_amazon, $sess_member_id, $sess_skin;
+
+  if ($noreply_mail_address=="") $noreply_mail_address=$info_mail_address;
+  
+  require_once 'dist_custom/php/PHPMailer/PHPMailerAutoload.php';
+
+  $mail = new PHPMailer;
+
+	//SMTP needs accurate times, and the PHP time zone MUST be set
+	//This should be done in your php.ini, but this is how to do it if you don't have access to that
+	date_default_timezone_set('Europe/Budapest');
+
+        if ($sess_skin!="parom") $is_amazon=false;
+		
+		if (stripos($email,"@citromail.hu")!==false or stripos($email,"@vipmail.hu")!==false) $is_amazon=false;
+
+		if ($is_amazon /*or stripos($email,"freemail")!==false*/) {
+		  $db_levelkuldes = new mysqli($db_server,$db_user,$db_password) or die(do_log(__FILE__." (".__LINE__.") ".$db_levelkuldes->error,"mysql_error.log"));
+		  $db_levelkuldes->select_db($db_main_dbname) or die(do_log(__FILE__." (".__LINE__.") ".$db_levelkuldes->error,"mysql_error.log"));
+
+		  $res=$db_levelkuldes->query("SELECT id FROM $db_logs_dbname.rejected_emails WHERE email='$email'") or die(do_log(__FILE__." (".__LINE__.") ".$db_levelkuldes->error,"mysql_error.log"));
+		  if ($res->num_rows>0) $is_amazon=false;
+        }
+	
+		$mail->SMTPDebug = false; //2     		// Enable verbose debug output
+		                                     
+		if ($is_amazon /*or stripos($email,"freemail")!==false*/) {
+			$mail->isSMTP();  // Set mailer to use SMTP
+			$mail->Host = AMAZON_SES_SMTP_SERVER;  // Specify main and backup SMTP servers
+			$mail->SMTPAuth = true;                               // Enable SMTP authentication
+			$mail->Username = AMAZON_SES_USERNAME;                 // SMTP username
+			$mail->Password = AMAZON_SES_PW;                           // SMTP password
+			$mail->SMTPSecure = 'tls';                            // Enable TLS encryption, `ssl` also accepted
+			$mail->Port = AMAZON_SES_SMTP_PORT;                                    // TCP port to connect to	
+			//$mail->addCustomHeader('X-SES-CONFIGURATION-SET', 'ConfigSet');
+		} else {
+			$mail->isSendmail(); 
+			$mail->Host = 'localhost';  // Specify main and backup SMTP servers
+			$mail->SMTPAuth = false;                               // Enable SMTP authentication
+			$mail->Port = 25;                                    // TCP port to connect to	
+			$mail->SMTPAutoTLS = false;
+			$mail->SMTPSecure = false;			
+		}
+		$mail->CharSet = 'UTF-8';
+
+		$mail->setFrom($info_mail_address, iconv("ISO-8859-2","UTF-8//TRANSLIT//IGNORE",$site_name));
+		$mail->addAddress($email);     // Add a recipient
+		//$mail->addReplyTo('info@example.com', 'Information');
+		$mail->Sender = $noreply_mail_address;
+		$mail->ReturnPath=$noreply_mail_address;
+		
+		//$mail->addCC('cc@example.com');
+		//$mail->addBCC('bcc@example.com');
+
+		foreach($attached_files as $key=>$val) 
+		 //$mail->addAttachment($val,$val.".jpg"); 
+		 $mail->addAttachment($val); 
+		
+		//$mail->addAttachment('/var/tmp/file.tar.gz');         // Add attachments
+		//$mail->addAttachment('/tmp/image.jpg', 'new.jpg');    // Optional name
+		$mail->isHTML(true);                                  // Set email format to HTML
+
+		$mail->Subject = iconv("ISO-8859-2","UTF-8//TRANSLIT//IGNORE",$subject);
+		$mail->Body    = iconv("ISO-8859-2","UTF-8//TRANSLIT//IGNORE",$body);
+		$mail->AltBody = ''; // 'Sajnaljuk, de az On levelezoje nem tamogatja a HTML kodok megjeleniteset.';
+
+		//send the message, check for errors
+		$result=$mail->send();
+		
+		//do_log(svar_dump($result)." $email $subject ".svar_dump($is_amazon),"levelkuldes.log");
+		
+			/*if (!$result) {
+			echo 'Mailer Error: ' . $mail->ErrorInfo;
+		} else {
+			echo 'Message sent!';
+		}*/
+
+  return $result;
+ }
+
+function levelkuldes($email,$subject,$body,$headers="",$isHTML=true,$utm_source="generic",$attached_files=array())
+ {
+  global $template_dir,$info_mail_address,$site_name,$sess_skin,$head_title,$site_url;
+  global $db_server,$db_user,$db_password,$db_main_dbname,$db_logs_dbname,$logfile;
+  global $is_amazon;
+  
+  if ($sess_skin!="parom" and $sess_skin!="szenakazal" and $sess_skin!="premiumtarskereso") $sess_skin="parom";
+
+  $filename=$template_dir."/".$sess_skin."-email.html";
+  
+  if (!is_file($filename)) die("Not found: $filename");
+  $html=@join("",file($filename));
+  if ($html=="") die("Not found / empty: $filename");
+  
+  $body=str_replace("\n","<br>",$body);
+  $html=str_replace("<!-- megszolitas -->",trim(str_replace($head_title." -","",$subject)),$html);
+  $html=str_replace("<!-- datum -->",fine_date(date("Y-m-d H:i:s"),true),$html);
+  $html=str_replace("<!-- lablec -->","Copyright 2003- by Egyesült Társkeresõ Szolgáltatások Kft. Minden jog fenntartva.<br /><a href=\"".$site_url."\" style=\"text-decoration:underline; color:#000;\">Az e-mail értesítések lemondásához kattints ide!</a>",$html);
+  $html=str_replace("<!-- szoveg -->",$body,$html);
+  
+  $html=preg_replace('/<!-- pricing row-->(.*)<!-- Footer row-->/Uis','',$html);
+  
+  return levelkuldes_old($email,$subject,$html,$headers,true,$attached_files);
+ }
+
+function levelkuldes_elofizetes($userid,$subject,$body,$headers="",$isHTML=true,$utm_source="generic",$attached_files=array())
+ {
+  global $template_dir,$info_mail_address,$site_name,$sess_skin,$head_title,$site_url;
+  global $db_server,$db_user,$db_password,$db_main_dbname,$db_logs_dbname,$logfile;
+  global $is_amazon;
+ 
+  //if ($sess_skin_force!="") $sess_skin=$sess_skin_force;
+  if ($sess_skin!="parom" and $sess_skin!="szenakazal" and $sess_skin!="premiumtarskereso" and $sess_skin!="ducitars") $sess_skin="parom";
+
+  if (substr($headers,0,6)=="Kedves") $filename=$template_dir."/".$sess_skin."-email-hirlevel.html";
+  else $filename=$template_dir."/".$sess_skin."-email.html";
+  
+  if (!is_file($filename)) die("Not found: $filename");
+  $html=@join("",file($filename));
+  if ($html=="") die("Not found / empty: $filename");
+
+  $db = new mysqli($db_server,$db_user,$db_password) or die(do_log(__FILE__." (".__LINE__.") ".$db->error,"mysql_error.log"));
+  $db->select_db($db_main_dbname) or die(do_log(__FILE__." (".__LINE__.") ".$db->error,"mysql_error.log"));
+
+  $res_encpass=$db->query("SELECT password_enc, email, subscription_time FROM members_datas JOIN members ON members_datas.id=members.id WHERE members_datas.id='".$userid."'") or die(do_log(__FILE__." (".__LINE__.") ".$db->error,"mysql_error.log"));
+  if ($res_encpass->num_rows==0)
+   {
+    // megprobaljuk a hibernaltak kozott is
+    $res_encpass=$db->query("SELECT password_enc, email, subscription_time FROM members_datas_hibernated JOIN members ON members_datas_hibernated.id=members.id WHERE members_datas_hibernated.id='".$userid."'") or die(do_log(__FILE__." (".__LINE__.") ".$db->error,"mysql_error.log"));
+    if ($res_encpass->num_rows==0) die("hiba: nincs ilyen tag");  
+   } 
+  $encpass=@mysqli_result($res_encpass,0,0);
+  $email=@mysqli_result($res_encpass,0,1);
+  $subs=@mysqli_result($res_encpass,0,2);
+
+  $mailid=md5($email.$userid);
+  
+  $body=str_replace("\n","<br>",$body);
+  
+  if (substr($headers,0,6)=="Kedves") $html=str_replace("<!-- megszolitas -->",$headers,$html);
+  else $html=str_replace("<!-- megszolitas -->",trim(str_replace($head_title." -","",$subject)),$html);
+  
+  $html=str_replace("<!-- datum -->",fine_date(date("Y-m-d H:i:s"),true),$html);
+  $html=str_replace("<!-- lablec -->","Copyright 2003- by Egyesült Társkeresõ Szolgáltatások Kft. Minden jog fenntartva.<br /><a href=\"".$site_url."/do_login.php?edt_email=".$email."&edt_password_cr=".$encpass."&return_url=".urlencode("/main.php?page=preferences_system")."\" style=\"text-decoration:underline; color:#000;\">Az e-mail értesítések lemondásához kattints ide!</a><br /><br /><i>Levélazonosító: ###mailid###</i>",$html);
+  $html=str_replace("<!-- szoveg -->",$body,$html);
+   
+  $html=str_replace("###elofizeteslink1###",$site_url."/do_login.php?edt_email=".$email."&edt_password_cr=".$encpass."&return_url=".urlencode("/elofizetes/1?utm_source=".$utm_source."&utm_medium=email&utm_campaign=".$sess_skin),$html);
+  $html=str_replace("###elofizeteslink2###",$site_url."/do_login.php?edt_email=".$email."&edt_password_cr=".$encpass."&return_url=".urlencode("/elofizetes/3?utm_source=".$utm_source."&utm_medium=email&utm_campaign=".$sess_skin),$html);
+  $html=str_replace("###elofizeteslink3###",$site_url."/do_login.php?edt_email=".$email."&edt_password_cr=".$encpass."&return_url=".urlencode("/elofizetes/6?utm_source=".$utm_source."&utm_medium=email&utm_campaign=".$sess_skin),$html);
+  $html=str_replace("###elofizeteslink4###",$site_url."/do_login.php?edt_email=".$email."&edt_password_cr=".$encpass."&return_url=".urlencode("/elofizetes/12?utm_source=".$utm_source."&utm_medium=email&utm_campaign=".$sess_skin),$html);
+  $html=str_replace("###elofizeteslink###",$site_url."/do_login.php?edt_email=".$email."&edt_password_cr=".$encpass."&return_url=".urlencode("/elofizetesem?utm_source=".$utm_source."&utm_medium=email&utm_campaign=".$sess_skin),$html);
+
+  $html=str_replace("###mailid###",$mailid,$html);
+
+  if ($subs>date("Y-m-d H:i:s"))
+   $html=str_replace("Mi komolyan gondoljuk a társkeresést. És Te? Válassz elõfizetést:","Elõfizetésed lejárata: ".fine_date($subs)." - hosszabbítás:",$html);
+   
+  if ($sess_skin=="startrandi")
+   {
+    $html=str_replace("<a href=","<a style=\"color:#b30302;\" href=",$html);
+    $html=str_replace("<h1>",'<h1 style="margin:0; padding:0; font-size:20px; color:#f26522;">',$html);
+   } 
+   else if ($sess_skin=="premiumtarskereso")
+   {
+    $html=str_replace("<a href=","<a style=\"color:#b30302;\" href=",$html);
+    $html=str_replace("<h1>",'<h1 style="margin:0; padding:0; font-size:20px; color:#f26522;">',$html);
+   } 
+    else
+   { 
+    $html=str_replace("<a href=","<a style=\"color:#8e6d4e;\" href=",$html);
+    $html=str_replace("<h1>",'<h1 style="margin:0; padding:0; font-size:20px; color:#b20100;">',$html);
+   }
+ 
+  return levelkuldes_old($email,$subject,$html,$headers,true,$attached_files);
+ }
+
+function levelkuldes_amazon($email,$subject,$body,$headers,$isHTML=false) {
+
+  global $template_dir,$info_mail_address,$info_mail_address2,$site_name,$noreply_mail_address;
+  global $db_server,$db_user,$db_password,$db_main_dbname,$db_logs_dbname,$logfile;
+  	
+	require_once 'Mail.php';
+	require_once 'Mail/mime.php';
+
+	$headers = array (
+	  'From' => $site_name." <".$info_mail_address.">",
+	  'To' => $email,
+	  'Return-path' => $noreply_mail_address,
+	  'Subject' => $subject//iconv("ISO-8859-2","UTF-8//TRANSLIT//IGNORE",$subject)
+	);
+
+	$smtpParams = array (
+	  'host' => AMAZON_SES_SMTP_SERVER,
+	  'port' => AMAZON_SES_SMTP_PORT,
+	  'auth' => true,
+	  'username' => AMAZON_SES_USERNAME,
+	  'password' => AMAZON_SES_PW
+	);
+	
+	$mimeparams=array(
+	 'text_encoding' => "8bit",
+	 'html_charset' => "ISO-8859-2",
+	 'text_charset' => "ISO-8859-2",
+	 'head_charset' => "ISO-8859-2",
+	);
+
+	$mime = new Mail_mime("\n");
+	//$mime->setTXTBody(iconv("ISO-8859-2","UTF-8//TRANSLIT//IGNORE","Az Ön email kliense nem támogatja a HTML leveleket."));
+	$mime->setTXTBody("Az Ön email kliense nem támogatja a HTML leveleket.");
+   // $mime->setHTMLBody(iconv("ISO-8859-2","UTF-8//TRANSLIT//IGNORE",$body));
+    $mime->setHTMLBody($body);
+
+	$body = $mime->get($mimeparams);
+    $headers = $mime->headers($headers);
+
+	 // Create an SMTP client.
+	$mail = Mail::factory('smtp', $smtpParams);
+
+	// Send the email.
+	$result = $mail->send($email, $headers, $body);
+
+	if (PEAR::isError($result)) {
+	  return $result->getMessage();
+	} else {
+	  return true;
+	}
+			 
+}
+
+    function generateCode($length=6) {
+        $chars = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPRQSTUVWXYZ0123456789";
+        $code = "";
+        $clen = strlen($chars) - 1;  //a variable with the fixed length of chars correct for the fence post issue
+        while (strlen($code) < $length) {
+            $code .= $chars[mt_rand(0,$clen)];  //mt_rand's range is inclusive - this is why we need 0 to n-1
+        }
+        return $code;
+    }
+ 
+function htmlencode($string){
+// by Filippo Levizzani, arranged on htmlencode function 
+//found inside phorum.org code
+$okString="|a|b|c|d|e|f|g|h|i|j|k|l|m|n|o|p|q|r|s|t|u|v|w|x|y|z|A|B|C|D|E|F|G|H|I|J|K|L|M|N|O|P|Q|R|T|U|V|W|X|Y|Z|1|2|3|4|5|6|7|8|9|0|'|!|?|(|)|/|=|.|,|-|;| |";
+$ret_string="";
+$len=strlen($string);
+for($x=0;$x<$len;$x++){
+if ( strstr( $okString, "|".$string[$x]."|" ) ) {
+$ret_string .= $string[$x];
+}else{
+$ord=ord($string[$x]);
+$ret_string .= "&#$ord;";
+}
+}
+return $ret_string;
+} 
+
+function random_seo_link()
+ {
+  $randval=mt_rand(1,3);
+  switch($randval)
+   {
+    case 1: return "tarskereso"; break;
+    case 2: return "tarskereses"; break;
+    case 3: return "randi"; break;
+   }
+ }
+
+function utf8_to_latin2_hun ($str) {
+	return str_replace (
+		array ("\xc3\xb6", "\xc3\xbc", "\xc3\xb3", "\xc5\x91", "\xc3\xba", "\xc3\xa9", "\xc3\xa1", "\xc5\xb1", "\xc3\xad", "\xc3\x96", "\xc3\x9c", "\xc3\x93", "\xc5\x90", "\xc3\x9a", "\xc3\x89", "\xc3\x81", "\xc5\xb0", "\xc3\x8d"),
+		array ("\xf6", "\xfc", "\xf3", "\xf5", "\xfa", "\xe9", "\xe1", "\xfb", "\xed", "\xd6", "\xdc", "\xd3", "\xd5", "\xda", "\xc9", "\xc1", "\xdb", "\xcd"),
+		$str);
+}
+
+function get_horoscope($hor)
+ {
+  global $template_dir;
+  $hornames=array();$hornames_hu=array();
+ 
+  $hornames[0]="kos";
+  $hornames[1]="bika";
+  $hornames[2]="ikrek";
+  $hornames[3]="rak";
+  $hornames[4]="oroszlan";
+  $hornames[5]="szuz";
+  $hornames[6]="merleg";
+  $hornames[7]="skorpio";
+  $hornames[8]="nyilas";
+  $hornames[9]="bak";
+  $hornames[10]="vizonto";
+  $hornames[11]="halak";
+    
+  $hornames_hu["kos"]=0;
+  $hornames_hu["bika"]=1;
+  $hornames_hu["ikrek"]=2;
+  $hornames_hu["rák"]=3;
+  $hornames_hu["oroszlán"]=4;
+  $hornames_hu["sz&#369;z"]=5;   
+  $hornames_hu["mérleg"]=6;
+  $hornames_hu["skorpió"]=7;
+  $hornames_hu["nyilas"]=8;
+  $hornames_hu["bak"]=9;
+  $hornames_hu["vízönt&#337;"]=10;
+  $hornames_hu["halak"]=11; 
+     
+  $hor=@unserialize(join("",file($template_dir."/horoscope/".$hornames[$hornames_hu[$_SESSION['sess_member_all_data']['md_zodiac']]].".txt")));
+  $Contents=@$hor[0]['HOROSCOPE'];
+  unset($hor);
+  
+  $Contents=iconv("UTF-8","ISO-8859-2//TRANSLIT//IGNORE",$Contents);
+  $Contents=myhtml_entity_decode($Contents);
+  $Contents=str_replace("<p>Többet szeretne tudni? Kérdezze élõben jósainkat! <br /><strong>06-90-620-690 </strong><br />(A h&iacute;v&aacute;s d&iacute;ja brutt&oacute; 384 Ft / perc) <br /><strong>H&iacute;vjon most!</strong></p>", "", $Contents);
+  $Contents=str_replace("LJ", "", $Contents);
+  $Contents=str_replace("<br /><br /><br />", "", $Contents);
+  $Contents=str_replace("<p>", "", $Contents);
+  $Contents=str_replace("</p>", "", $Contents);
+ 
+  return $Contents;
+ }
+
+function get_horoscope_name_no_accent($hor)
+ {
+  $hornames_hu=array();
+  
+  $hornames_hu["kos"]="kos";
+  $hornames_hu["bika"]="bika";
+  $hornames_hu["ikrek"]="ikrek";
+  $hornames_hu["rák"]="rak";
+  $hornames_hu["oroszlán"]="oroszlan";
+  $hornames_hu["sz&#369;z"]="szuz";   
+  $hornames_hu["mérleg"]="merleg";
+  $hornames_hu["skorpió"]="skorpio";
+  $hornames_hu["nyilas"]="nyilas";
+  $hornames_hu["bak"]="bak";
+  $hornames_hu["vízönt&#337;"]="vizonto";
+  $hornames_hu["halak"]="halak"; 
+
+  $ret=@$hornames_hu[$hor];
+  
+  return $ret; 
+ }
+
+function get_residence_id($advanced_residence) {
+	global $db_main;
+	$ret=array();
+	
+	if ($advanced_residence!="" and !is_numeric($advanced_residence)) {
+	   // ha olyan varosnevunk van amibol tobb is van, tobb megyeben
+	   if (strpos($advanced_residence,"[")!==false)
+	    {
+		 $a_megye=@eregi_replace("(.*)\[","",$advanced_residence);
+		 $a_megye=@str_replace("]","",$a_megye);
+		 
+		 $megyekod=@array_search($a_megye,$megyek);
+		 if ($megyekod===false)
+		  { return ""; }
+		 
+		 $varosnev=@eregi_replace(" \[(.*)","",$advanced_residence);
+
+		 $res_city=$db_main->query("SELECT id, megye FROM city WHERE nev='".$db_main->real_escape_string($varosnev)."' AND megye='".$megyekod."'") or die(do_log($db_main->error,"mysql_error.log"));
+		 $ret['id']=@mysqli_result($res_city,0,0); 
+		 $ret['county']=@mysqli_result($res_city,0,1);
+		 $ret['continent']=0;
+		 if ($ret['id']>=5000 and $ret['id']<6000) $ret['continent']=$ret['id'];
+		 if ($ret['id']>=6000) $ret['continent']=5000;
+		 if ($ret['id']=="") { return false; }	
+		}
+	     else // sima varosnev esete
+		{
+
+		 $res_city=$db_main->query("SELECT id, megye FROM city WHERE nev='".$db_main->real_escape_string($advanced_residence)."'") or die(do_log($db_main->error,"mysql_error.log"));
+		 $ret['id']=@mysqli_result($res_city,0,0); 
+		 $ret['county']=@mysqli_result($res_city,0,1);
+		 $ret['continent']=0;
+		 if ($ret['id']>=5000 and $ret['id']<6000) $ret['continent']=$ret['id'];
+		 if ($ret['id']>=6000) $ret['continent']=5000;		 
+		 if ($ret['id']=="") { return false; }
+		}
+	} else if ($advanced_residence!="" and is_numeric($advanced_residence)) {
+		 $res_city=$db_main->query("SELECT id, megye FROM city WHERE id='".$db_main->real_escape_string($advanced_residence)."'") or die(do_log($db_main->error,"mysql_error.log"));
+		 $ret['id']=$advanced_residence; 
+		 $ret['county']=@mysqli_result($res_city,0,1);
+		 $ret['continent']=0;
+		 if ($ret['id']>=5000 and $ret['id']<6000) $ret['continent']=$ret['id'];
+		 if ($ret['id']>=6000) $ret['continent']=5000;		 
+		 if ($ret['id']=="") { return false; }		
+	}
+ return $ret;
+} // function get_residence_id($advanced_residence) 
+
+function get_post_checkboxes($str)
+ {
+  $ret="";
+  for ($i=1; $i<=32; $i++)
+   if (isset($_POST[$str."_".$i])) $ret.="'".$_POST[$str."_".$i]."',";
+   	 
+  if ($ret=="") return $ret; 	 
+  return substr($ret,0,-1);
+ }
+
+ function list_cities($id)
+  {
+   global $db_main;
+   $ret="";
+   $res_cities=$db_main->query("SELECT nev FROM city WHERE megye='$id' AND id<>megye ORDER BY nev") or die(do_log(__FILE__." (".__LINE__.") ".$db->error,"mysql_error.log")); 
+   while ($cities=$res_cities->fetch_assoc())$ret.=$cities['nev'].", ";   
+   $ret=substr($ret,0,-2);
+   return $ret;
+  }
+
+ function get_abcd($id)
+  {
+   global $db_main,$db_server,$db_user,$db_password,$db_main_dbname;
+   if ($id=="") return "A";
+   if ($id<=1307283) return "A";
+   if (isset($_SESSION['vipstatus']) and $_SESSION['vipstatus']=="vip") return "A";
+   
+   if (!$db_main) {
+	 $db_main = new mysqli($db_server,$db_user,$db_password) or die(do_log(__FILE__." (".__LINE__.") ".$db_main->error,"mysql_error.log"));
+	 $db_main->select_db($db_main_dbname) or die(do_log(__FILE__." (".__LINE__.") ".$db_main->error,"mysql_error.log"));	   
+   }
+   
+   $res_abcd=$db_main->query("SELECT abcd FROM members_datas WHERE id='$id'") or die(do_log(__FILE__." (".__LINE__.") ".$db->error,"mysql_error.log")); 
+   $abcd=@mysqli_result($res_abcd,0,0);
+   if (!$abcd) $abcd="A";
+   return $abcd;
+  }
+  
+ function get_abcd_old($id)
+  {
+   if ($id=="") return "A";
+   if (isset($_SESSION['vipstatus']) and $_SESSION['vipstatus']=="vip") return "A";
+   //if (($id==100498) or ($id==100870)) return "C";
+
+   if ($id<=1307283) return "A";
+  
+   if ($id%2==0)
+    { 
+     if (($id/10)%2==0) return "A"; 
+      else return "B";
+    }
+     else
+    {
+     if (($id/10)%2==0) return "C"; 
+      else return "D";
+    }
+  } 
+  
+ function get_abcd_raw($id)
+  {
+   if ($id%2==0)
+    { 
+     if (($id/10)%2==0) return "A"; 
+      else return "B";
+    }
+     else
+    {
+     if (($id/10)%2==0) return "C"; 
+      else return "D";
+    }
+  } 
+
+function array_in_array($needles, $haystack) { 
+
+    foreach ($needles as $needle) { 
+
+        if ( in_array($needle, $haystack) ) { 
+            return true; 
+        } 
+    } 
+
+    return false; 
+} 
+
+function myhtmlspecialchars($s,$flags=ENT_COMPAT,$encoding='ISO-8859-1',$double_encode=true) {
+	return htmlspecialchars($s, $flags, $encoding, $double_encode);
+}
+
+function myhtmlentities($s,$flags=ENT_COMPAT,$encoding='ISO-8859-1',$double_encode=true) {
+	return htmlentities($s, $flags, $encoding, $double_encode);
+}
+
+function myhtml_entity_decode($s,$flags=ENT_COMPAT,$encoding='ISO-8859-1') {
+	return html_entity_decode($s, $flags, $encoding);
+}
+
+function mysqli_result($res, $row, $field=0) { 
+    @$res->data_seek($row); 
+    $datarow = @$res->fetch_array(); 
+    return @$datarow[$field]; 
+} 
+
+function myutf8_decode($str) {
+  return iconv("UTF-8","ISO-8859-2//IGNORE//TRANSLIT",$str);
+}
+
+function myutf8_encode($str) {
+  return iconv("ISO-8859-2","UTF-8//IGNORE//TRANSLIT",$str);
+}
+
+ function integerToRoman($integer) {
+	 // Convert the integer into an integer (just to make sure)
+	 $integer = intval($integer);
+	 $result = '';
+	 
+	 // Create a lookup array that contains all of the Roman numerals.
+	 $lookup = array('M' => 1000,
+	 'CM' => 900,
+	 'D' => 500,
+	 'CD' => 400,
+	 'C' => 100,
+	 'XC' => 90,
+	 'L' => 50,
+	 'XL' => 40,
+	 'X' => 10,
+	 'IX' => 9,
+	 'V' => 5,
+	 'IV' => 4,
+	 'I' => 1);
+	 
+	 foreach($lookup as $roman => $value){
+	  // Determine the number of matches
+	  $matches = intval($integer/$value);
+	 
+	  // Add the same number of characters to the string
+	  $result .= str_repeat($roman,$matches);
+	 
+	  // Set the integer to be the remainder of the integer and the value
+	  $integer = $integer % $value;
+	 }
+	 
+	 // The Roman numeral should be built, return it
+	 return $result;
+}
+ 
+function encrypt_decrypt($action, $string) {
+    // ⚠️ LEGACY MEGJEGYZÉS (nem az eredeti kódból): ez a függvény hardkódolt
+    // kulcsot/IV-t használ ("1235_KEY"/"1235_IV") — ez KRIPTOGRÁFIAILAG
+    // NEM BIZTONSÁGOS minta, NE vedd át az MGW2-be!
+    $output = false;
+    $encrypt_method = "AES-256-CBC";
+    $secret_key = '1235_KEY';
+    $secret_iv = '1235_IV';
+    // hash
+    $key = hash('sha256', $secret_key);
+    
+    // iv - encrypt method AES-256-CBC expects 16 bytes - else you will get a warning
+    $iv = substr(hash('sha256', $secret_iv), 0, 16);
+    if ( $action == 'encrypt' ) {
+        $output = openssl_encrypt($string, $encrypt_method, $key, 0, $iv);
+        $output = base64_encode($output);
+    } else if( $action == 'decrypt' ) {
+        $output = openssl_decrypt(base64_decode($string), $encrypt_method, $key, 0, $iv);
+    }
+    return $output;
+} 
+ 
+ function thumb_250px($member_id) {
+  global $sess_member_id, $db_main, $db_contacts_dbname, $db_photos_dbname;
+  
+  $member_id_100=@substr($member_id,-2);
+  $member_id_1000="0".substr($member_id,-3);
+  
+  // megnezzuk kedvence vagyok-e
+  $kedv=false;	
+  if ($sess_member_id!="") {
+    $res_kedvenc=$db_main->query("SELECT count(c.id) 
+							  FROM $db_contacts_dbname.contacts_".$member_id_1000." AS c
+							  WHERE c.owner_id='".$member_id."' AND
+									c.contact_id='".$sess_member_id."' AND
+									c.contact_type='kedvenc'") or die(do_log(__FILE__." (".__LINE__.") ".$db_main->error,"mysql_error.log"));
+							
+	$data_kedvenc=mysqli_result($res_kedvenc,0,0);
+	if ($data_kedvenc==1)
+	 $kedv=true;
+   } // megnezzuk kedvence vagyok-e	
+
+		$res_photos=$db_main->query("SELECT p.id as p_id,
+						  p.owner_id as p_owner_id,
+						  p.upload_date as p_upload_date,
+						  p.description as p_description,
+						  p.order_id AS p_order_id
+						 FROM 
+						 $db_photos_dbname.photos_".$member_id_100." AS p
+						 LEFT JOIN $db_photos_dbname.photo_moderator AS pm ON ( p.id = pm.photo_id AND p.owner_id = pm.user_id )
+						 WHERE
+						  p.owner_id='".$member_id."' AND
+						  pm.user_id IS NULL
+						   ".($kedv==false?" AND p.visible='public'":"")."
+						 ORDER BY p_order_id DESC
+						 LIMIT 0,1") or die(do_log(__FILE__." (".__LINE__.") ".$db_main->error,"mysql_error.log"));    
+ 
+		$photos=$res_photos->fetch_assoc();
+
+		if (!$photos) $photo=NO_IMAGE;
+		else $photo=$member_id_100."/".$photos['p_id']."_thumb250.jpg"; 
+ 
+  return $photo;
+ }
+ 
+    /**
+     * Turn all URLs in clickable links.
+     * 
+     * @param string $value
+     * @param array  $protocols  http/https, ftp, mail, twitter
+     * @param array  $attributes
+     * @return string
+     */ 
+    function linkify($value, $protocols = array('http', 'mail'), array $attributes = array()) {
+        // Link attributes
+        $attr = '';
+        foreach ($attributes as $key => $val) {
+            $attr .= ' ' . $key . '="' . htmlentities($val,ENT_QUOTES,'ISO-8859-1') . '"';
+        }
+        
+        $links = array();
+        
+        // Extract existing links and tags
+        $value = preg_replace_callback('~(<a .*?>.*?</a>|<.*?>)~i', function ($match) use (&$links) { return '<' . array_push($links, $match[1]) . '>'; }, $value);
+        
+        // Extract text links for each protocol
+        foreach ((array)$protocols as $protocol) {
+            switch ($protocol) {
+                case 'http':
+                case 'https':   $value = preg_replace_callback('~(?:(https?)://([^\s<]+)|(www\.[^\s<]+?\.[^\s<]+))(?<![\.,:])~i', function ($match) use ($protocol, &$links, $attr) { if ($match[1]) $protocol = $match[1]; $link = $match[2] ?: $match[3]; return '<' . array_push($links, "<a $attr href=\"$protocol://$link\">$link</a>") . '>'; }, $value); break;
+                case 'mail':    $value = preg_replace_callback('~([^\s<]+?@[^\s<]+?\.[^\s<]+)(?<![\.,:])~', function ($match) use (&$links, $attr) { return '<' . array_push($links, "<a $attr href=\"mailto:{$match[1]}\">{$match[1]}</a>") . '>'; }, $value); break;
+                case 'twitter': $value = preg_replace_callback('~(?<!\w)[@#](\w++)~', function ($match) use (&$links, $attr) { return '<' . array_push($links, "<a $attr href=\"https://twitter.com/" . ($match[0][0] == '@' ? '' : 'search/%23') . $match[1]  . "\">{$match[0]}</a>") . '>'; }, $value); break;
+                default:        $value = preg_replace_callback('~' . preg_quote($protocol, '~') . '://([^\s<]+?)(?<![\.,:])~i', function ($match) use ($protocol, &$links, $attr) { return '<' . array_push($links, "<a $attr href=\"$protocol://{$match[1]}\">{$match[1]}</a>") . '>'; }, $value); break;
+            }
+        }
+        
+        // Insert all link
+        return preg_replace_callback('/<(\d+)>/', function ($match) use (&$links) { return $links[$match[1] - 1]; }, $value);
+    } 
+ 
+ function emoji_to_unicode($emoji) {
+   $emoji = mb_convert_encoding($emoji, 'UTF-32', 'UTF-8');
+   $unicode = strtoupper(preg_replace("/0{3}1/"," U+1",bin2hex($emoji)));
+   $unicode=str_replace("U+","&#x",$unicode);
+   $unicode=str_replace(array("&#x1F3FB","&#x1F3FC","&#x1F3FD","&#x1F3FE","&#x1F3FF"),"",$unicode);
+   $unicode=str_replace(array("0000200D","0000FE0F","0000FE0E"),"",$unicode);
+   if (stristr($unicode,"&#x")===false) $unicode="&#x".$unicode;
+
+   return $unicode;
+}
+
+function getGoogleAccessToken(){
+     require_once("vendor/autoload.php");
+     $credentialsFilePath = FCM_APPLICATION_CREDENTIALS; //replace this with your actual path and file name
+     $client = new \Google_Client();
+     $client->setAuthConfig($credentialsFilePath);
+     $client->addScope('https://www.googleapis.com/auth/firebase.messaging');
+     $client->refreshTokenWithAssertion();
+     $token = $client->getAccessToken();
+     return $token['access_token'];
+}
+
+function sendFCM($userid, $title, $body, $click_action="/udvozlo", $image=false) {	
+	
+  if ($click_action=="/menu") $silent=true;
+  else $silent=false;
+	
+  //22-07h: silence
+  if (!$silent) if (date("G")>=22 or date("G")<=6) return false;
+	
+  global $sess_member_id, $db_main, $db_logs_dbname;	
+	
+  if (!$db_main) return false;		
+
+  $res_push_token_id=$db_main->query("SELECT push_token_id, push_token_platform FROM members_datas WHERE id='$userid'") or die(do_log(__FILE__." (".__LINE__.") ".$db_main->error,"mysql_error.log")); 
+  $push_token_id=mysqli_result($res_push_token_id,0,0);
+  $push_token_platform=mysqli_result($res_push_token_id,0,1);
+	
+  $res_is_logged_in=$db_main->query("SELECT sess_member_id FROM users_online_mgw WHERE sess_member_id='$userid'") or die(do_log(__FILE__." (".__LINE__.") ".$db_main->error,"mysql_error.log")); 
+  $count_is_logged_in=$res_is_logged_in->num_rows;
+	
+  if (!$push_token_id or !$push_token_platform or $count_is_logged_in==0) {
+    return false;
+  }	  
+
+  $res_last_action=$db_main->query("SELECT id, push_token_id, click_action FROM $db_logs_dbname.push_notifications ORDER BY id DESC LIMIT 1") or die(do_log(__FILE__." (".__LINE__.") ".$db_main->error,"mysql_error.log")); 
+  
+  $last_action=@$res_last_action->fetch_assoc();
+  
+  if ($last_action!==false) {
+  // if ($last_action['push_token_id']==$push_token_id and $last_action['click_action']==$click_action) return false;
+  }
+
+  $body_to_log=$body;
+  
+  // censoring the password
+  if ($title=="A belépési adataid") $body_to_log=substr($body_to_log,0,-4)."****";
+
+  $db_main->query("INSERT INTO $db_logs_dbname.push_notifications
+							  SET member_id='$userid', last_update=NOW(), sent=NOW(), status='init', `title`='".myhtmlspecialchars($title,ENT_QUOTES)."', `body`='".myhtmlspecialchars($body_to_log,ENT_QUOTES)."', `click_action`='$click_action'") or die(do_log(__FILE__." (".__LINE__.") ".$db_main->error,"mysql_error.log")); 	
+  $log_id=$db_main->insert_id; 	
+	
+  $title=iconv("ISO-8859-2","UTF-8//TRANSLIT//IGNORE",$title);	
+  $body=iconv("ISO-8859-2","UTF-8//TRANSLIT//IGNORE",$body);
+	
+  // FCM API Url
+  $url = 'https://fcm.googleapis.com/v1/projects/parom-589d8/messages:send';
+
+  $apiKey=getGoogleAccessToken();
+
+  // Compile headers in one variable
+  $headers = array (
+    'Authorization: Bearer '.$apiKey,
+	'Content-Type:application/json'
+  );
+  
+ $notification = array(
+    "message" => array(
+        "token" => $push_token_id,
+        "notification" => array(
+            "title" => $title,
+            "body" => $body
+        ),
+		'data' => array(	 
+		  "navigation" => $click_action
+		),
+		"android" => array(
+			"notification" => array(
+				"title" => $title,
+				"body" => $body,
+				//"click_action" => $click_action
+			)
+		),
+		"apns" => array(
+			"payload" => array(
+				"aps" => array(
+					"mutable-content" => 1,
+					"category" => $click_action,
+					"sound" => 'default'
+				)
+			)
+		)
+		
+    )
+ );
+  
+  // Initialize curl with the prepared headers and body
+  $ch = curl_init();
+  curl_setopt ($ch, CURLOPT_URL, $url);
+  curl_setopt ($ch, CURLOPT_POST, true);
+  curl_setopt ($ch, CURLOPT_HTTPHEADER, $headers);
+  curl_setopt ($ch, CURLOPT_RETURNTRANSFER, true);
+  curl_setopt ($ch, CURLOPT_SSL_VERIFYPEER, false);
+  curl_setopt ($ch, CURLOPT_POSTFIELDS, json_encode($notification));
+
+  // Execute call and save result
+  $result = curl_exec($ch);
+  // Close curl after call
+  curl_close($ch);
+  
+  $db_main->query("UPDATE $db_logs_dbname.push_notifications
+							  SET last_update=NOW(), push_token_id='$push_token_id', status='$result' WHERE id='$log_id'") or die(do_log(__FILE__." (".__LINE__.") ".$db_main->error,"mysql_error.log")); 	
+ 
+  return $result;
+}
+
+function isMobile() {
+    return @preg_match("/(lighthouse|android|avantgo|blackberry|bolt|boost|cricket|docomo|fone|hiptop|mini|mobi|palm|phone|pie|tablet|up\.browser|up\.link|webos|wos)/i", $_SERVER["HTTP_USER_AGENT"]);
+}

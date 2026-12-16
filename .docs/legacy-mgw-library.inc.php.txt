@@ -1,0 +1,160 @@
+# ============================================================================
+# LEGACY REFERENCE — a régi (v1, mgw.ducitars.hu) API-specifikus
+# mgw_library.inc.php-je, VÁLTOZTATÁS NÉLKÜL átemelve, csak tájékoztató
+# jelleggel.
+#
+# FONTOS:
+#   - Ez a fájl SZÁNDÉKOSAN nem .php kiterjesztésű, hogy semmiképp ne
+#     kerülhessen bele a webszerver által futtatott kódba, ha a teljes repo
+#     felkerül a document rootba.
+#   - NEM az MGW2 kódbázis része. A ret()/ret_string() függvények mutatják a
+#     v1 { result: "success"|"failure", error_info, data } válaszformátumát,
+#     amitől az MGW2 SZÁNDÉKOSAN eltér (lásd .docs/openapi.yaml és
+#     library.inc.php json_response()-ja: { success: bool, ... }).
+# ============================================================================
+
+<?php
+ function ret($http_code=200,$result="success",$error_info="",$data=array()) {
+  switch ($http_code) {
+	case 400: header('HTTP/1.1 400 Bad Request'); break;	
+	case 401: header('HTTP/1.1 401 Unauthorized'); break;	
+	case 409: header('HTTP/1.1 409 Conflict'); break;	
+	case 500: header('HTTP/1.1 500 Internal Server Error'); break;	
+  }
+  
+  $r=array(); 
+  if ($result!="success") $result="failure";
+  $r['result']=$result;
+  if ($error_info) $r['error_info']=$error_info;
+  if ($data) $r['data']=$data;
+  
+  die(json_encode($r, JSON_NUMERIC_CHECK));
+ }
+
+ // return function, all values are string
+ function ret_string($http_code=200,$result="success",$error_info="",$data=array()) {
+  switch ($http_code) {
+	case 400: header('HTTP/1.1 400 Bad Request'); break;	
+	case 401: header('HTTP/1.1 401 Unauthorized'); break;	
+	case 409: header('HTTP/1.1 409 Conflict'); break;	
+	case 500: header('HTTP/1.1 500 Internal Server Error'); break;	
+  }
+  
+  $r=array(); 
+  if ($result!="success") $result="failure";
+  $r['result']=$result;
+  if ($error_info) $r['error_info']=$error_info;
+  if ($data) $r['data']=$data;
+  
+  die(json_encode($r)); 
+ }
+ 
+function mgw_svar_dump($vInput, $iLevel = 1)
+{
+$sReturn = "";
+
+if (is_int($vInput))
+{
+$sReturn = "int(".intval($vInput).")\n";
+}
+else if (is_float($vInput))
+{
+$sReturn = "float(".doubleval($vInput).")\n";
+}
+else if (is_string($vInput))
+{
+$sReturn = "string(";
+$sReturn .= strlen($vInput);
+$sReturn .= ") \"";
+$sReturn .= $vInput;
+$sReturn .= "\"\n";
+}
+else if (is_bool($vInput))
+{
+$sReturn = "bool(";
+$sReturn .= ($vInput) ? "true" : "false";
+$sReturn .= ")\n";
+}
+else if (is_array($vInput))
+{
+$sIndentExt = "";
+
+for ($i = 1; $i < $iLevel; $i++)
+{
+$sIndentExt .= " ";
+}
+// end for ()
+
+$sIndentInt = $sIndentExt."  ";
+
+$sReturn = "array(";
+$sReturn .= count($vInput);
+$sReturn .= ") {\n";
+
+reset($vInput);
+
+while (list($vKey, $vVal) = each($vInput))
+{
+$sReturn .= $sIndentInt."[";
+$sReturn .= (is_int($vKey)) ? "" : "\"";
+$sReturn .= $vKey;
+$sReturn .= (is_int($vKey)) ? "" : "\"";
+$sReturn .= "]=>\n".$sIndentInt;
+
+$sReturn .= mgw_svar_dump($vVal, ($iLevel + 1));
+}
+// end while ()
+
+$sReturn .= $sIndentExt."}\n";
+}
+// end if ()
+
+return $sReturn;
+} 
+
+function create_nonce() {
+ return md5(time())."-".md5(mt_rand(0,9999999999))."-".md5(mt_rand(0,9999999999));
+}
+
+    function uuidSecure() {
+      
+        $pr_bits = null;
+        $fp = @fopen('/dev/urandom','rb');
+        if ($fp !== false) {
+            $pr_bits .= @fread($fp, 16);
+            @fclose($fp);
+        } else {
+            // If /dev/urandom isn't available (eg: in non-unix systems), use mt_rand().
+            $pr_bits = "";
+            for($cnt=0; $cnt < 16; $cnt++){
+                $pr_bits .= chr(mt_rand(0, 255));
+            }
+        }
+      
+        $time_low = bin2hex(substr($pr_bits,0, 4));
+        $time_mid = bin2hex(substr($pr_bits,4, 2));
+        $time_hi_and_version = bin2hex(substr($pr_bits,6, 2));
+        $clock_seq_hi_and_reserved = bin2hex(substr($pr_bits,8, 2));
+        $node = bin2hex(substr($pr_bits,10, 6));
+      
+        /**
+         * Set the four most significant bits (bits 12 through 15) of the
+         * time_hi_and_version field to the 4-bit version number from
+         * Section 4.1.3.
+         * @see http://tools.ietf.org/html/rfc4122#section-4.1.3
+         */
+        $time_hi_and_version = hexdec($time_hi_and_version);
+        $time_hi_and_version = $time_hi_and_version >> 4;
+        $time_hi_and_version = $time_hi_and_version | 0x4000;
+      
+        /**
+         * Set the two most significant bits (bits 6 and 7) of the
+         * clock_seq_hi_and_reserved to zero and one, respectively.
+         */
+        $clock_seq_hi_and_reserved = hexdec($clock_seq_hi_and_reserved);
+        $clock_seq_hi_and_reserved = $clock_seq_hi_and_reserved >> 2;
+        $clock_seq_hi_and_reserved = $clock_seq_hi_and_reserved | 0x8000;
+      
+        return strtoupper(sprintf('%08s-%04s-%04x-%04x-%012s',
+            $time_low, $time_mid, $time_hi_and_version, $clock_seq_hi_and_reserved, $node));
+    }

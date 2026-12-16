@@ -1,0 +1,69 @@
+# A tests/ mappa valódi, futtatható PHP kódot tartalmaz (CLI-ból futtatandó
+# tesztek), de SOHA nem szabad HTTP-n keresztül elérhetőnek lennie éles
+# szerveren. Ha a repo a document rootba kerül, ez blokkolja.
+<IfModule mod_alias.c>
+    RedirectMatch 404 ^/tests(/|$)
+    RedirectMatch 404 ^/logs(/|$)
+    RedirectMatch 404 ^/secrets(/|$)
+</IfModule>
+<Files "*.test.php">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+    <IfModule !mod_authz_core.c>
+        Order allow,deny
+        Deny from all
+    </IfModule>
+</Files>
+<Files "ducitars-fcm.json">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+    <IfModule !mod_authz_core.c>
+        Order allow,deny
+        Deny from all
+    </IfModule>
+</Files>
+<Files "ducitars-play.json">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+    <IfModule !mod_authz_core.c>
+        Order allow,deny
+        Deny from all
+    </IfModule>
+</Files>
+
+# A gyökérben kiterjesztés nélküli árnyékfájlok vannak (pl. reg_check_email).
+# A mod_php ezeket szövegként adja, mert az URL nem .php-ra végződik.
+# Itt a végpontnevek kezelőjét PHP-ra kényszerítjük, rewrite nélkül is.
+<FilesMatch "^(login|login_refresh|logout|verify|ver|password_reset|password_reset_confirm|reg_check_email|reg_check_name|reg_get_city|reg_get_county|reg_handler|reg_photo_upload|reg_resend_email|reg_ai_bio|profile_ai_bio)$">
+    SetHandler application/x-httpd-php
+</FilesMatch>
+
+# Pretty URL: /api/login és /login -> /api/login.php, ugyanígy a többi végpont.
+# Csak akkor rewrite-ol, ha a kért névhez létezik api/{név}.php.
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteBase /
+
+    # A secrets/ minden útja tiltott. A RedirectMatch és a Require a
+    # létező .json-t átengedi; az [F] a rewrite-ban lezárja.
+    RewriteRule ^/?secrets(/|$) - [F,L]
+
+    # php-fpm gyakran nem tölti a PHP_AUTH_* mezőket; a Basic Auth fejlécet átadjuk.
+    RewriteCond %{HTTP:Authorization} ^(.*)$
+    RewriteRule ^ - [E=HTTP_AUTHORIZATION:%1]
+
+    # A kliens (v0 / mobilapp) a /api/login formát hívja. Ugyanaz a handler,
+    # mint a gyökér /login pretty URL.
+    RewriteCond %{DOCUMENT_ROOT}/api/$1.php -f
+    RewriteRule ^api/([A-Za-z0-9_-]+)/?$ /api/$1.php [H=application/x-httpd-php,QSA,END]
+
+    # Nincs !-f feltétel: a gyökérben lévő, kiterjesztés nélküli árnyékfájl
+    # (pl. /reg_check_email) különben statikus forrásként megy ki, és a
+    # rewrite el sem indul. A mod_php a kezelőt az URL végéről választja,
+    # ezért a H jelző ezen az ágon PHP-t kényszerít.
+    RewriteCond %{DOCUMENT_ROOT}/api/$1.php -f
+    RewriteRule ^([A-Za-z0-9_-]+)/?$ /api/$1.php [H=application/x-httpd-php,QSA,END]
+</IfModule>

@@ -1,0 +1,821 @@
+# ============================================================================
+# LEGACY REFERENCE — a régi (v1, www.ducitars.hu / mgw.ducitars.hu) API OpenAPI
+# specifikációja, változtatás nélkül átemelve.
+#
+# FONTOS: ez a fájl KIZÁRÓLAG tájékoztató jellegű kontextus az MGW2
+# (mgw2.ducitars.hu) backend fejlesztéséhez. NEM kötelező érvényű — az MGW2
+# szándékosan eltér tőle ott, ahol az új követelmények (pl. X-API-KEY +
+# X-USER-AUTH séma, JSON body query-paraméterek helyett, PHP 5.6-kompatibilis
+# válaszformátum) ezt indokolják.
+#
+# Az aktuális, karbantartott MGW2 specifikáció itt található:
+#   .docs/openapi.yaml
+# ============================================================================
+openapi: 3.0.2
+info:
+  title: Ducitars.hu API
+  version: 1.0.9
+  contact:
+    name: Balazs Varga
+    email: vbalazs@ducitars.hu
+servers:
+  - url: https://mgw.ducitars.hu/api
+tags:
+  - name: Ducitars.hu
+components:
+  securitySchemes:
+    ApiKeyAuth:
+      type: apiKey
+      in: header
+      name: X-API-KEY
+      # API key is "prm" during the development
+    SessionTokenID:
+      type: apiKey
+      in: header
+      name: X-USER-AUTH
+
+  schemas:
+    Result:
+      type: array
+      items:
+        type: object
+        properties:
+          result:
+            type: string
+            description: result
+            enum: [success, failure]
+          data:
+            type: object
+            description: returned data
+          error_info:
+            type: string
+            description: error code
+    Menu:
+      type: array
+      items:
+        type: object
+        properties:
+          id:
+            type: integer
+            description: Menu item ID
+          name:
+            type: string
+            description: Menu item name (as shown)
+          badge:
+            type: string
+            description: String to be shown next to name as badge
+          parent_id:
+            type: integer
+            description: Parent menu item ID. Zero if this is root menu item.
+          url:
+            type: string
+            description: Menu item URL
+
+    Reg1:
+      type: array
+      items:
+        type: object
+        required:
+        - consent_modal_check_3
+        - gender
+        - searched_gender
+        - email
+        properties:
+          consent_modal_check_1:
+            type: boolean
+            description: Consent modal first checbox checked or not (newsletter)
+          consent_modal_check_2:
+            type: boolean
+            description: Consent modal second checbox checked or not (eDM)
+          consent_modal_check_3:
+            type: boolean
+            description: Consent modal third checbox checked or not (ToS and Privacy)
+          gender:
+            type: string
+            enum: [male, female]
+            description: Gender of the user
+          searched_gender:
+            type: string
+            enum: [male, female]
+            description: Gender the user wants to search for
+          email:
+            type: string
+            description: The email address, previously validated and checked with /reg_check_email
+
+    Reg2:
+      type: array
+      items:
+        type: object
+        required:
+        - name
+        - birth_y
+        - birth_m
+        - birth_d
+        - continent
+        - country
+        - city
+        properties:
+          name:
+            type: string
+            description: User's given name, previously validated and checked with /reg_check_name
+          birth_y:
+            type: integer
+            description: Birth year
+          birth_m:
+            type: integer
+            description: Birth month
+          birth_d:
+            type: integer
+            description: Birth day
+          mobile_prefix:
+            type: integer
+            enum: [3620, 3630, 3631, 3650, 3670]
+            description: Mobile num prefix (discarded if mobile num is null or 0)
+          mobile_postfix:
+            type: integer
+            description: Mobile num postfix, 7 digits, not required, should be null or 0if not provided
+          continent:
+            type: integer
+            description: Continent ID
+          country:
+            type: integer
+            description: Country ID
+          city:
+            type: integer
+            description: City ID
+
+    Reg4:
+      type: array
+      items:
+        type: object
+        required:
+        - about_me
+        properties:
+          about_me:
+            type: string
+            description: User's input about him/herself, min. 100, max. 1000 chars
+
+    Reg5:
+      type: array
+      items:
+        type: object
+        required:
+        - martial_status
+        - children
+        properties:
+          marital_status:
+            type: string
+            description: Marital status (hajadon / nõtlen, elvált, külön él házastársától, házas, özvegy)
+          children:
+            type: string
+            description: Children status (még nincsenek, nem szeretnék, alig várom hogy legyenek, 1 gyermek él velem, 2 gyermek él velem, 2 gyermek él velem, több mint 3 gyermek él velem, van(nak) de nem velem él(nek))
+
+    Reg6:
+      type: array
+      items:
+        type: object
+        required:
+        - school
+        - job
+        properties:
+          school:
+            type: string
+            description: Qualification (nem járt iskolába, általános iskola, szakmunkásképzõ, érettségi, fõiskola, egyetem, posztgraduális)
+          job:
+            type: string
+            description: Job type (fizikai, szellemi szabadfoglalkozású, vállalkozó, alkalmazott, vezetõ beosztású, irodai, kereskedelmi, tanuló/hallgató, nyugdíjas)
+
+    Reg7:
+      type: array
+      items:
+        type: object
+        required:
+        - smoking
+        - height
+        - weight
+        - build
+        - hair_color
+        properties:
+          smoking:
+            type: string
+            description: Smoking habits (nem dohányzom, épp leszokóban vagyok, keveset dohányzom, rendszeresen dohányzom)
+          height:
+            type: integer
+            description: Height in cm, possible values between 140-220
+          weight:
+            type: integer
+            description: Weight in kg, possible values between 40-200
+          build:
+            type: string
+            description: Build (sovány, vékony, átlagos, sportos, testes, duci)
+          hair_color:
+            type: string
+            description: Hair color (szõke, fekete, világosbarna / szõkésbarna, középbarna, sötétbarna, vörös, nincs / alig van, egyéb)
+
+    Subscription:
+      type: array
+      items:
+        type: object
+        properties:
+          subscription:
+            type: string
+            description: subscription date, possible values are  "" (if not subscriber) or "2022-12-31" (subscriber)
+          diploma:
+            type: boolean
+            description: is diploma mode possible
+          recurring:
+            type: boolean
+            description: is there any active recurring membership
+
+security:
+  - ApiKeyAuth: []
+    SessionTokenID: []
+paths:
+  /ver:
+    post:
+      operationId: Ver
+      tags:
+        - Version checking
+      parameters:
+        - in: query
+          name: version
+          description: Current app version
+          required: true
+          schema:
+            type: string
+        - in: query
+          name: platform
+          description: possible_values "ios", "android"
+          required: true
+          schema:
+            type: string
+      description: Do we need to force app update?
+      responses:
+        '200':
+          description: No need to update
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result'
+        '400':
+          description: User needs to update before proceeding!
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result'
+  /login:
+    post:
+      operationId: Login
+      tags:
+        - Login
+      parameters:
+        - in: query
+          name: email
+          description: email
+          required: true
+          schema:
+            type: string
+        - in: query
+          name: password
+          description: password
+          required: true
+          schema:
+            type: string
+        - in: query
+          name: return_url
+          description: we will forward the user to this url after successful login
+          required: false
+          schema:
+            type: string
+        - in: query
+          name: push_token
+          description: new PUSH token ID of the user
+          required: false
+          schema:
+            type: string
+            example: b7f5364f65d312256b873bce8bbb9a92
+        - in: query
+          name: push_token_platform
+          description: platform, possible values are "iOS","Android"
+          required: false
+          schema:
+            type: string
+            example: iOS
+
+      description: Login procedure - can be done via email+password OR token.
+      responses:
+        '200':
+          description: login successful, return value in the "data" is the token_id
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result'
+                # data {"token_id": "A45642D2EBB706D0B26530FD301FC646" }
+        '401':
+          description: login failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result'
+  /logout:
+    post:
+      operationId: Logout
+      tags:
+        - Logout
+      description: Logout
+      responses:
+        '200':
+          description: Logout successful
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result'
+        '500':
+          description: Logout failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result'
+
+  /forgot_password:
+    description: Forgot password dialog calls this to check whether it is a valid user or
+      not
+    post:
+      operationId: ForgotPassword
+      tags:
+        - Forgot password
+      parameters:
+        - in: query
+          name: email
+          description: email address
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: we can proceed with the process, user found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result'
+        '400':
+          description: Error (user not found, etc.)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result'
+
+
+  /menu:
+    description: Menu
+    post:
+      operationId: GetMenu
+      tags:
+        - Menu
+      description: get the menu for the user
+      responses:
+        '200':
+          description: we can proceed with the process, user found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result'
+                # data { $ref: '#/components/schemas/Menu' }
+
+        '500':
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result'
+
+  /reg_check_email:
+    post:
+      operationId: Reg Check Email
+      tags:
+        - Reg Check Email
+      parameters:
+        - in: query
+          name: email
+          description: email address
+          required: true
+          schema:
+            type: string
+      description: Email validation during the registration process. This should be called if email string is pre-validated for valid email format
+      responses:
+        '200':
+          description: No errors, can proceed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result'
+        '400':
+          description: not valid email, cannot proceed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result'
+        '409':
+          description: possibly not valid email, may proceed but we must show a warning message first
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result'
+
+  /reg_check_name:
+    post:
+      operationId: Reg Check Name
+      tags:
+        - Reg Check Name
+      parameters:
+        - in: query
+          name: name
+          description: name (first name)
+          required: true
+          schema:
+            type: string
+      description: First name validation during the registration process. This should be called if name string is longer or equal than 3 chars
+      responses:
+        '200':
+          description: No errors, can proceed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result'
+        '400':
+          description: not valid name, cannot proceed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result'
+
+  /reg_photo_upload:
+    post:
+      operationId: Reg Photo Upload
+      tags:
+        - Reg Photo Upload
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                fileName:
+                  type: string
+                  format: binary
+      description: Photo upload, JPEG only.
+      responses:
+        '200':
+          description: No errors, can proceed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result'
+        '400':
+          description: Error during upload or with the file
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result'
+
+
+  /reg_resend_email:
+    post:
+      operationId: Reg Resend Email
+      tags:
+        - Reg Resend Email
+      parameters:
+        - in: query
+          name: email
+          description: email address
+          required: true
+          schema:
+            type: string
+      description: Email of the newly registered user. This API calll is used for a button at the end of the process
+      responses:
+        '200':
+          description: No errors, can proceed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result'
+        '400':
+          description: not valid email, cannot proceed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result'
+
+  /reg_handler/1:
+    post:
+      operationId: Reg Process Handler 1
+      tags:
+        - Reg
+      parameters:
+        - in: query
+          name: data
+          description: The data submitted by the user
+          required: true
+          schema:
+            $ref: '#/components/schemas/Reg1'
+      description: This should be called after 1st registration wizard step
+      responses:
+        '200':
+          description: No errors, can proceed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result'
+        '400':
+          description: Error, cannot proceed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result'
+
+  /reg_handler/2:
+    post:
+      operationId: Reg Process Handler 2
+      tags:
+        - Reg
+      parameters:
+        - in: query
+          name: data
+          description: The data submitted by the user
+          required: true
+          schema:
+            $ref: '#/components/schemas/Reg2'
+      description: This should be called after 2nd registration wizard step
+      responses:
+        '200':
+          description: No errors, can proceed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result'
+        '400':
+          description: Error, cannot proceed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result'
+
+  /reg_handler/3:
+    post:
+      operationId: Reg Process Handler 3
+      tags:
+        - Reg
+      description: This should be called after 3rd registration wizard step
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                photo:
+                  type: string
+                  format: binary
+      responses:
+        '200':
+          description: No errors, can proceed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result'
+        '400':
+          description: Error, cannot proceed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result'
+
+  /reg_handler/4:
+    post:
+      operationId: Reg Process Handler 4
+      tags:
+        - Reg
+      parameters:
+        - in: query
+          name: data
+          description: The data submitted by the user
+          required: true
+          schema:
+            $ref: '#/components/schemas/Reg4'
+      description: This should be called after 4th registration wizard step
+      responses:
+        '200':
+          description: No errors, can proceed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result'
+        '400':
+          description: Error, cannot proceed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result'
+
+  /reg_handler/5:
+    post:
+      operationId: Reg Process Handler 5
+      tags:
+        - Reg
+      parameters:
+        - in: query
+          name: data
+          description: The data submitted by the user
+          required: true
+          schema:
+            $ref: '#/components/schemas/Reg5'
+      description: This should be called after 5th registration wizard step
+      responses:
+        '200':
+          description: No errors, can proceed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result'
+        '400':
+          description: Error, cannot proceed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result'
+
+  /reg_handler/6:
+    post:
+      operationId: Reg Process Handler 6
+      tags:
+        - Reg
+      parameters:
+        - in: query
+          name: data
+          description: The data submitted by the user
+          required: true
+          schema:
+            $ref: '#/components/schemas/Reg6'
+      description: This should be called after 6th registration wizard step
+      responses:
+        '200':
+          description: No errors, can proceed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result'
+        '400':
+          description: Error, cannot proceed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result'
+
+
+  /reg_handler/7:
+    post:
+      operationId: Reg Process Handler 7
+      tags:
+        - Reg
+      parameters:
+        - in: query
+          name: data
+          description: The data submitted by the user
+          required: true
+          schema:
+            $ref: '#/components/schemas/Reg7'
+      description: This should be called after 7th registration wizard step
+      responses:
+        '200':
+          description: No errors, can proceed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result'
+        '400':
+          description: Error, cannot proceed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result'
+
+  /update_push_token_id:
+    description: update user's PUSH token_id
+    post:
+      operationId: Update PUSH Token ID
+      tags:
+        - Update PUSH Token ID
+      parameters:
+        - in: query
+          name: push_token
+          description: new PUSH token ID of the user
+          required: true
+          schema:
+            type: string
+            example: b7f5364f65d312256b873bce8bbb9a92
+        - in: query
+          name: push_token_platform
+          description: platform, possible values are "iOS","Android"
+          required: false
+          schema:
+            type: string
+            example: iOS
+      responses:
+        '200':
+          description: update successful
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result'
+        '500':
+          description: Error (old ID not found, for example)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result'
+
+  /login_refresh:
+    post:
+      operationId: LoginRefresh
+      tags:
+        - Login
+      parameters:
+        - in: query
+          name: email
+          description: email
+          required: true
+          schema:
+            type: string
+        - in: query
+          name: password
+          description: password
+          required: true
+          schema:
+            type: string
+        - in: query
+          name: return_url
+          description: we will forward the user to this url after successful login
+          required: false
+          schema:
+            type: string
+      description: Login procedure - can be done via email+password OR token.
+      responses:
+        '200':
+          description: login successful, return value in the "data" is the token_id
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result'
+                # data {"token_id": "A45642D2EBB706D0B26530FD301FC646" }
+        '401':
+          description: login failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result'
+
+  /subscription:
+    post:
+      operationId: Subscription
+      tags:
+        - Subscription
+      description: Subscription page
+      responses:
+        '200':
+          description: provide the datas for the subscription page
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result'
+        '401':
+          description: failed to retrieve data
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result'
+
+  /subscription_init:
+    post:
+      operationId: SubscriptionInit
+      tags:
+        - Subscription init
+      parameters:
+        - in: query
+          name: transactionIdentifier
+          description: transactionIdentifier
+          required: true
+          schema:
+            type: string
+      description: Subscription init
+      responses:
+        '200':
+          description: provide the datas for the subscription page
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result'
+        '401':
+          description: failed to retrieve data
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result'

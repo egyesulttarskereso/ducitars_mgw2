@@ -1,0 +1,17 @@
+---
+description: Security expectations for API endpoints and data handling in this project
+alwaysApply: true
+---
+
+# Security Expectations
+
+- Validate every incoming API parameter (type, presence, expected
+  range/format) before using it — never trust client input.
+- Never leak sensitive information in error responses to the client (e.g.
+  stack traces, raw DB error messages, internal file paths). Log details
+  server-side instead; return a generic error message to the client.
+- Passwords must always be stored hashed (e.g. `password_hash()` /
+  `password_verify()`, both available since PHP 5.5) — never in plaintext
+  or with reversible encryption.
+- Apply rate limiting / brute-force protection on the login endpoint
+  (and any other authentication-related endpoint).

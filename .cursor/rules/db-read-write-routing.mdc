@@ -1,0 +1,57 @@
+---
+description: Master vs. read-replica (slave) routing decision rule for MySQL queries
+alwaysApply: true
+---
+
+# Master vs. slave DB routing
+
+There is exactly **one** read replica (slave) in production. The legacy
+code refers to two (`db2`/`db3`), but that's historical — model it as a
+single slave (`DB_SLAVE_*` in `config.inc.php`, `db($use_slave = true)` in
+`library.inc.php`). Do not reintroduce a db2/db3 distinction.
+
+`DB_SLAVE_*` env keys are optional, and the slave connection is
+best-effort: if the keys are missing, or the slave connection fails at
+runtime, `db(true)` must transparently fall back to the master connection
+(with a server-side `error_log()` for visibility) — never fail the
+request over this. The slave is purely a load-optimization; it must never
+be a single point of failure for read endpoints.
+
+`DB_SLAVE_ENABLED=false` (also `0`, `no`, `off`) turns the replica off
+globally: `db(true)` returns the master and does not open a slave
+connection. Missing or any other value leaves it on.
+
+## Hard rule
+
+- **Every write** (`INSERT`/`UPDATE`/`DELETE`/`REPLACE`, or any DDL) —
+  **always master** (`db()` / `db(false)`). Never route a write to the
+  slave.
+- **Simple reads** (single row by primary key / unique key, no JOIN, no
+  aggregation) — **master** (`db()`). Don't bother switching to the slave
+  just because a query happens to be a `SELECT`; the legacy code does this
+  wastefully — don't copy that pattern.
+
+## Route to the slave (`db(true)`) when a read query is clearly "heavy"
+
+Use the slave only for read-only queries that match at least one of:
+
+1. Contains a `JOIN`, `GROUP BY`, a subquery, or a `LIKE`/full-text style
+   search condition.
+2. Touches a large/sharded table regardless of query simplicity — e.g.
+   `members_datas`, `photos_*`, `contacts_*` (the legacy `*_NNN` shard
+   tables), or similarly large tables as the schema grows.
+3. Backs a listing/search/pagination-style endpoint (returns multiple rows
+   meant for browsing), as opposed to a single specific-ID lookup.
+
+## When it's genuinely ambiguous
+
+If a query doesn't clearly fall into "simple → master" or "heavy → slave"
+above, **stop and ask the user** which one to use, rather than guessing.
+State the query/endpoint in question and why it's ambiguous.
+
+## When migrating a legacy script
+
+The old code often switches to a slave (`switch_db()`) far more often than
+needed, including for trivial single-row lookups. When rewriting such a
+script for MGW2, re-evaluate each query against the rules above — do not
+mechanically preserve every old slave switch.
