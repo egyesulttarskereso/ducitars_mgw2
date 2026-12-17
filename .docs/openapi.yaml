@@ -6054,8 +6054,9 @@ paths:
         eggyel). A myself választólisták: children nincsenek, velem élnek,
         részben velem élnek, nem velem élnek. children_want: nem, igen,
         nem tudom. marital_status: egyedülálló, elvált, válófélben,
-        különélő, özvegy. Az ideal marital_status: egyedülálló, elvált,
-        külön él házastársától, házas, özvegy. build: telt, mackós, átlagos,
+        különélő, özvegy. Az ideal marital_status a s_marital_status
+        halmaz: egyedülálló, elvált, külön él házastársától, házas, özvegy.
+        build: telt, mackós, átlagos,
         sportos. hair_color: fekete, barna, világosbarna, szőke, vörös, egyéb.
         eye_color: barna, fekete, zöld, kék, szürke, egyéb. school: főiskola,
         egyetem, középiskola, egyéb. job_type: teljes munkaidőben,

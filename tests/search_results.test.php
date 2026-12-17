@@ -218,6 +218,13 @@ $noneSql = query_of($onlyNone);
 check('gyermek rovid lista', $noneSql['sql'] !== '' && !in_array(to_db_charset('nem velem élnek'), $noneSql['params'], true), $failures);
 check('gyermek nincsenek', in_array(to_db_charset('nincsenek'), $noneSql['params'], true), $failures);
 
+$onlyMay = search_results_blank();
+$onlyMay['children_groups'] = array('may' => true, 'not_with' => false, 'none' => false);
+$maySql = query_of($onlyMay);
+check('gyermek lehetnek', in_array(to_db_charset('velem élnek'), $maySql['params'], true)
+    && in_array(to_db_charset('részben velem élnek'), $maySql['params'], true)
+    && !in_array(to_db_charset('nincsenek'), $maySql['params'], true), $failures);
+
 $presetSql = query_of($bi ?? search_results_blank(), 1234567, profile_bi());
 check('preset sql megvan', $presetSql['sql'] !== '', $failures);
 $matchSql = query_of($both ?? search_results_blank(), 1234567, profile_hetero_woman());

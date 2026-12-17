@@ -251,7 +251,7 @@ function search_results_allowed(string $column): array
     $lists = array(
         'eye_color' => array('barna', 'fekete', 'zöld', 'kék', 'szürke', 'egyéb'),
         'hair_color' => array('fekete', 'barna', 'világosbarna', 'szőke', 'vörös', 'egyéb'),
-        'marital_status' => array('egyedülálló', 'elvált', 'külön él házastársától', 'házas', 'özvegy'),
+        'marital_status' => array('egyedülálló', 'elvált', 'válófélben', 'különélő', 'özvegy'),
         'zodiac' => array('bak', 'vízöntő', 'halak', 'kos', 'bika', 'ikrek', 'rák', 'oroszlán', 'szűz', 'mérleg', 'skorpió', 'nyilas'),
         'children' => array('nincsenek', 'velem élnek', 'részben velem élnek', 'nem velem élnek'),
         'children_want' => array('nem', 'igen', 'nem tudom'),
@@ -1146,6 +1146,14 @@ function search_results_children_values(array $groups): array
         return array(
             '- nincs kitöltve -',
             'nincsenek',
+            'nem velem élnek',
+        );
+    }
+    if (!empty($groups['may']) && empty($groups['none'])) {
+        return array(
+            '- nincs kitöltve -',
+            'velem élnek',
+            'részben velem élnek',
             'nem velem élnek',
         );
     }
