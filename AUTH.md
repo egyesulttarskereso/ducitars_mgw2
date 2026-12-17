@@ -19,8 +19,8 @@ nyelvi elemek (scalar/return type deklarációk, `??`, `match`, enum-ok,
 > lekérdezési hibánál, nem csak a `->connect_error`/`->error` property-t
 > állítja be. A `library.inc.php` globálisan visszaállítja a klasszikus
 > (property-alapú) viselkedést `mysqli_report(MYSQLI_REPORT_OFF)`-fal — ha
-> ezt eltávolítod, a `db()` slave→master fallback logikája elszáll egy
-> kezeletlen `mysqli_sql_exception`-nel.
+> ezt eltávolítod, a sikertelen master-kapcsolódás kezeletlen
+> `mysqli_sql_exception`-nel áll le, mielőtt a kliens JSON hibát kapna.
 
 ---
 
@@ -143,8 +143,8 @@ DB_USER=
 DB_PASS=
 ```
 
-Lásd `.env.example` a további (DB_SLAVE_*, AES_PASSWD, legacy shard-nevek
-stb.) kulcsokért.
+Lásd `.env.example` a további (AES_PASSWD, legacy shard-nevek stb.)
+kulcsokért. A SQL csak a master (`DB_HOST`) szerverre megy.
 
 ## Manuális tesztelés (nincs automatizált teszt keret a repóban)
 
@@ -186,13 +186,8 @@ stb.) kulcsokért.
   visszafejteni az `mgw2` tokent a régi MySQL `AES_DECRYPT()`-tel vagy
   fordítva.
 
-- ⚠️ **A jelszó-ELLENŐRZÉS (nem a session-token) továbbra is a legacy
-  MySQL `AES_ENCRYPT()` sémát használja** (`members_datas.password_enc`,
-  `AES_PASSWD` kulccsal) — ez TUDATOSAN VÁLLALT security debt, felhasználói
-  döntés (2026-09-21, lásd chat), NEM ajánlott gyakorlat. Az ok: más, még
-  nem migrált endpointok is ugyanezt az oszlopot használják, ezért most nem
-  váltunk `password_hash()`-re. Jövőbeli feladat: egyszeri batch-migráció
-  (`AES_PASSWD`-vel visszafejtve + `password_hash()`-elve egy ÚJ oszlopba,
-  a `password_enc` érintése/törlése nélkül, hogy a legacy rendszer tovább
-  működjön), majd az MGW2 `login.php` átállítása kizárólag az új oszlopra.
-  Lásd `library.inc.php` `legacy_aes_encrypt_hex()` és `api/login.php`.
+- A jelszóellenőrzés a webes `password_enc`: a só a tárolt érték utolsó
+  8 karaktere, egyezés, ha az érték `sha1(jelszó + só) . só` (40 kisbetűs
+  hex + a só). Az írás ugyanígy új sót generál
+  (`substr(sha1(mt_rand(0, 65535)), -8)`). A jelszó nem kerül SQL-be.
+  Az `AES_PASSWD` a jelszóhoz nem kell. Lásd `lib/password_enc.php`.

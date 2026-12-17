@@ -3,14 +3,13 @@
  * POST /reg_resend_email
  *
  * Már létező, nem törölt tag regisztrációs levelének újraküldése.
- * Bejelentkezés nem kell. A members és members_datas JOIN a masteren fut:
- * a sor frissen jöhetett létre, a slave késhet. Előtte törli a címet a
+ * Bejelentkezés nem kell. A members és members_datas JOIN a masteren fut.
+ * Előtte törli a címet a
  * rejected_emails táblából. A küldés SES, helyi sendmail tartalékkal.
  * A @citromail.hu és @vipmail.hu cím eleve helyi.
  *
  * Resends the registration mail for an existing, non-deleted member.
- * No login. The members/members_datas JOIN runs on the master: the row may
- * have just been created and the replica can lag. The address is removed
+ * No login. The members/members_datas JOIN runs on the master. The address is removed
  * from rejected_emails first. Delivery is SES, with local sendmail as
  * fallback. @citromail.hu and @vipmail.hu always use the local transport.
  *
@@ -55,7 +54,7 @@ try {
         json_response(array('success' => false, 'error' => 'Belső szerverhiba'), 500);
     }
 
-    // JOIN van, mégis master: a friss tag sora a slave-en még nem biztos, hogy látszik.
+    // JOIN van, a masteren: a friss tag sora itt olvasható.
     // There is a JOIN, but this stays on the master: the new member row may not be on the replica yet.
     $stmt = db()->prepare(
         "SELECT m.name FROM members m INNER JOIN members_datas mb ON m.id = mb.id

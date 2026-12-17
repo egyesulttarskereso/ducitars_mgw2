@@ -14,19 +14,19 @@
  * Body: { id }
  * 200: { success, items: [{ id, nev }] }
  *
- * id = 0: magyar vármegyék. A city.megye < 255 értékek a slave-ről jönnek,
+ * id = 0: magyar vármegyék. A city.megye < 255 értékek a masterről jönnek,
  *         a megjelenő név a PHP-beli vármegye-térképből (nem az adatbázisból).
- *         Hungarian counties. megye ids below 255 come from the replica;
+ *         Hungarian counties. megye ids below 255 come from the master;
  *         the label comes from the PHP county map, not from the database.
  * id = 5000: európai országok (city id osztható 1000-rel és nagyobb 5000-nél),
  *         a lista végére téve { id: "5000", nev: "Egyéb európai ország" }.
  *         European countries, plus "Egyéb európai ország" appended.
  * egyéb / other: city sorok, ahol megye = id és a sor id-ja nem maga a kért id.
- *         Rendezés: nev COLLATE latin1_General_CS. Slave.
+ *         Rendezés: nev COLLATE latin1_General_CS. Master.
  *         city rows with megye = id, excluding the row whose id equals the request.
  *
- * A lekérdezések slave-re mennek (db(true)): lista, GROUP BY, több sor.
- * Queries use the replica (db(true)): listings, GROUP BY, many rows.
+ * A lekérdezések a masterre mennek: lista, GROUP BY, több sor.
+ * Queries use the master: listings, GROUP BY, many rows.
  */
 
 require_once __DIR__ . '/../config.inc.php';
@@ -116,10 +116,10 @@ function reg_get_county_europe(): array
 }
 
 /**
- * Két oszlopos city lista a slave-ről. $repeatId igaz, ha ugyanaz az id
+ * Két oszlopos city lista a masterről. $repeatId igaz, ha ugyanaz az id
  * kétszer kötődik (megye = ? AND id <> ?): a bind_param referencia, ezért
  * a második érték külön változó.
- * Two-column city list from the replica. $repeatId is true when the same id
+ * Two-column city list from the master. $repeatId is true when the same id
  * is bound twice (megye = ? AND id <> ?): bind_param is by reference, so
  * the second value is a separate variable.
  *

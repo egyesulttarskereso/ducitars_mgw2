@@ -62,8 +62,8 @@ try {
 }
 
 /**
- * Településlista a slave-ről. A név from_db_charset-tel UTF-8-ra fordul.
- * Town list from the replica. The name is converted to UTF-8 with from_db_charset.
+ * Településlista a masterről. A név from_db_charset-tel UTF-8-ra fordul.
+ * Town list from the master. The name is converted to UTF-8 with from_db_charset.
  *
  * @return list<array{id: string, nev: string}>
  */

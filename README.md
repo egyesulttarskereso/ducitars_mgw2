@@ -109,7 +109,7 @@ marad. Az időbélyeg Europe/Budapest fali óra.
   az eredetiket. Cron: minden hónap 1-jén. A `.tgz` őrzése ops döntés.
 - **Jelenlegi csatornák**: `login` (rate limit/lockout aktiválódás,
   hibernált-tag-reaktiválási hibák stb.; a sikertelen belépés nem), `db`
-  (slave-fallback), `ratelimit` (fájl-írási hiba a rate limiternél),
+  (hiányzó végpontnév, lekérdezési hiba), `ratelimit` (fájl-írási hiba a rate limiternél),
   `badge` (számláló és határ tábla hibája), `fcm` (minden FCM-küldés:
   idő, tag, a két szám, HTTP-státusz, message id vagy hiba — a push
   token nem kerül a sorba; ezt a csatornát a tesztelés kéri, a sikeres

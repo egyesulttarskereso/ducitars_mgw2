@@ -3,7 +3,7 @@
  * POST /profile_similar
  *
  * A megnyitott taghoz hasonló, legfeljebb 12 tag. Belépés kell.
- * Nem ír megtekintést, és nem tárolja a listát. Minden olvasás slave.
+ * Nem ír megtekintést, és nem tárolja a listát. Minden olvasás a masteren megy.
  *
  * Fejlécek: X-API-KEY, X-USER-AUTH
  * Body: { member_id }

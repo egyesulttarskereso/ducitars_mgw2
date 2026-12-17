@@ -1,7 +1,7 @@
 <?php
 /**
  * A Keresés menü: a tag mentett keresései és a legutóbbi keresés.
- * Egy olvasás a saved_searches táblából, a slave-ről. A type enumja
+ * Egy olvasás a saved_searches táblából, a masterről. A type enumja
  * auto vagy hand. Élesben tagonként egy auto sor van. Ha mégis több
  * jön, a search_date és id szerint első marad. A vars nem megy ki.
  */

@@ -4,7 +4,7 @@
  *
  * A bejelentkezett tag saját albuma, 12 fotó oldalanként, order_id szerint
  * csökkenő. Az első a profilkép. A pending kép a tulajdonosnak látszik.
- * A leírás nem megy ki. Olvasás a slave-ről.
+ * A leírás nem megy ki. Olvasás a masterről.
  *
  * Fejlécek: X-API-KEY, X-USER-AUTH
  * Body: { offset? }

@@ -95,7 +95,7 @@ try {
 }
 
 /**
- * Egy adattáblán keres. A JOIN miatt a slave-en fut. null = nincs sor.
+ * Egy adattáblán keres. A JOIN a masteren fut. null = nincs sor.
  *
  * @return array{id: int, name: string, email: string, token: string}|null
  */

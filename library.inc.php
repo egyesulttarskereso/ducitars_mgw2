@@ -17,11 +17,10 @@
  * ⚠️ FONTOS: PHP 8.1 óta a mysqli alapértelmezésben KIVÉTELT dob (nem csak
  * a ->connect_error/->error property-t állítja be) kapcsolódási/lekérdezési
  * hibánál. Ez a fájl mindenhol a régi, property-alapú hibakezelést
- * használja (pl. db() slave->master fallback a ->connect_error alapján) —
- * ezért itt globálisan visszaállítjuk a klasszikus (nem kivétel-dobó)
- * viselkedést. Ha ezt eltávolítod, a db(true) slave-fallback logikája
- * elszállna egy kezeletlen mysqli_sql_exception-nel, amint a slave nem
- * elérhető.
+ * használja (a db() a master ->connect_error mezőjét nézi) — ezért itt
+ * globálisan visszaállítjuk a klasszikus (nem kivétel-dobó) viselkedést.
+ * Ha ezt eltávolítod, a sikertelen master-kapcsolódás kezeletlen
+ * mysqli_sql_exception-nel állna le, mielőtt a json_response() lefutna.
  *
  * function_exists() védelem: ha a mysqli kiterjesztés valamiért nincs
  * betöltve (pl. teszt-környezet stub mysqli osztállyal, lásd tests/), ez a
@@ -107,48 +106,19 @@ class Mgw2Db
 }
 
 /**
- * Egyszeri (per-request statikus) mysqli kapcsolat, Mgw2Db burkolóban.
+ * Egyszeri (per-request statikus) mysqli kapcsolat a master szerverre,
+ * Mgw2Db burkolóban. Olvasás és írás is ide megy.
  *
- * @param bool $use_slave Ha true, az olvasási replikára (slave) csatlakozik
- *   a master helyett. SOHA nem szabad true-val hívni írási (INSERT/UPDATE/
- *   DELETE) művelethez — csak nehezebb, tisztán olvasási lekérdezésekhez.
- *   A döntési szabályt lásd: .cursor/rules/db-read-write-routing.mdc.
- *   DB_SLAVE_ENABLED=false esetén a kérés a masteren marad.
+ * @param bool $use_slave A régi hívások jelölése. Nem nyit másik
+ *   kapcsolatot: db(true) ugyanazt a mastert adja, mint a db().
  */
 function db(bool $use_slave = false): Mgw2Db
 {
     static $mysqli_master = null;
-    static $mysqli_slave = null;
-    static $slave_unavailable = false;
     static $wrap_master = null;
-    static $wrap_slave = null;
 
-    $slaveOn = defined('DB_SLAVE_ENABLED') && DB_SLAVE_ENABLED;
-    if ($use_slave && $slaveOn && !$slave_unavailable) {
-        if ($mysqli_slave === null) {
-            // @: a mysqli_report(MYSQLI_REPORT_OFF) miatt itt már nem
-            // dobódik kivétel, de sikertelen kapcsolódásnál egy E_WARNING-ot
-            // még kiírhat — ezt szándékosan elnyeljük, mert a connect_error
-            // mezőből amúgy kezeljük a hibát.
-            $candidate = @new mysqli(DB_SLAVE_HOST, DB_SLAVE_USER, DB_SLAVE_PASS, DB_SLAVE_NAME);
-            if ($candidate->connect_error) {
-                // A slave csak optimalizáció — ha nem érhető el, essünk
-                // vissza a masterre, ne dobjunk hibát a kliens felé.
-                app_log('db', 'slave connect fail, fallback master: ' . $candidate->connect_error);
-                $slave_unavailable = true;
-            } else {
-                $candidate->set_charset('latin1');
-                $mysqli_slave = $candidate;
-            }
-        }
-        if ($mysqli_slave !== null) {
-            if ($wrap_slave === null) {
-                $wrap_slave = new Mgw2Db($mysqli_slave);
-            }
-            return $wrap_slave;
-        }
-        // Slave elérhetetlen -> lent a master-ágra esünk át.
-    }
+    // A paraméter a hívóhelyeken maradt. Külön SQL-szerver nincs.
+    unset($use_slave);
 
     if ($mysqli_master === null) {
         $mysqli_master = new mysqli(DB_HOST, DB_USER, DB_PASS, DB_NAME);

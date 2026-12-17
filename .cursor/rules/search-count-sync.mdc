@@ -7,4 +7,4 @@ alwaysApply: true
 
 A `POST /search_count` és a `POST /search_results` ugyanazt a szűrést futtatja. A `FROM`, a `JOIN` és a `WHERE` csak a `search_results_match()` függvényben áll össze. A találatszám `COUNT(DISTINCT m.id)` ezen a darabon. A lista `total` mezője ugyanehhez a darabhoz tartozik.
 
-Ha a szűrés bármelyike változik, mindkét végpontnak változnia kell, és ugyanannyi találatot kell adniuk. Második WHERE-t ne írj a számlálóba. A számláló SELECT-je a slave-en fut (`db(true)`). A számláló nem ment és nem ír naplót.
+Ha a szűrés bármelyike változik, mindkét végpontnak változnia kell, és ugyanannyi találatot kell adniuk. Második WHERE-t ne írj a számlálóba. A számláló SELECT-je a masteren fut. A számláló nem ment és nem ír naplót.

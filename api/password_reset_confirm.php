@@ -97,7 +97,7 @@ try {
 }
 
 /**
- * A tokenhez tartozó tag. A HEX(AES_ENCRYPT) az egész táblát nézi, ezért slave.
+ * A tokenhez tartozó tag. A HEX(AES_ENCRYPT) az egész táblát nézi, a masteren.
  *
  * @return array{id: int, status: string}|null
  */

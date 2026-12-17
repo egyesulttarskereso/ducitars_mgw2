@@ -4,7 +4,7 @@
  *
  * Találati lista. Üres body a -2 (Nekem ajánlottak). A search_id a
  * -2…-12 preset vagy a saját saved_searches.id. Szűrő csak search_id nélkül.
- * A nehéz olvasás a slave-en, a mentés és a napló a masteren.
+ * Az olvasás, a mentés és a napló a masteren megy.
  *
  * Fejlécek: X-API-KEY, X-USER-AUTH
  * 200: { success, total, page, page_size, search_id, previous_id, saved_id, saved_name, filter, results[] }

@@ -3,7 +3,7 @@
  * POST /contacts
  *
  * A Kapcsolataim kilenc listája. Üres body: minden szekció első lapja.
- * section, offset és limit: egy szekció lapja. Olvasás a slave-ről,
+ * section, offset és limit: egy szekció lapja. Olvasás a masterről,
  * a fotó thumb120.
  *
  * Fejlécek: X-API-KEY, X-USER-AUTH

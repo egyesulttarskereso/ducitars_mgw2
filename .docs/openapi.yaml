@@ -735,7 +735,7 @@ paths:
         UTF-8-ról. Üres, 100 karakternél hosszabb vagy formátlan cím 400.
         A keresés először a members és a members_datas JOIN-ja, ha nincs sor,
         a members_datas_hibernated. A törölt tag kimarad. Mindkét olvasás a
-        slave-en fut. Találatnál SES-en (helyi tartalékkal) levél megy a
+        masteren fut. Találatnál SES-en (helyi tartalékkal) levél megy a
         tárolt címre. A tárgy a HEAD_TITLE és az „Elfelejtett jelszó”.
         A mondat után egy kék gomb a link: SITE_URL/elfelejtett_jelszo/{token}.
         A gomb felirata „Kattints ide”, a színe #0077CD (az app brand-blue).
@@ -816,8 +816,8 @@ paths:
         hibernated vagy registered. Hibernáltnál a members_datas_hibernated,
         különben a members_datas password_enc mezője kapja az új
         sha1(jelszó + 8 karakteres só) és só értéket, 48 kisbetűs hex.
-        Az írás a masteren megy. A keresés a
-        slave-en fut. IP-nként 10 kérés / 15 perc. A jelszó nem kerül a naplóba.
+        Az írás és a keresés a masteren megy. IP-nként 10 kérés / 15 perc.
+        A jelszó nem kerül a naplóba.
       security:
         - ApiKeyAuth: []
       requestBody:
@@ -1725,7 +1725,7 @@ paths:
         a név a szerver oldali listából). id=5000 az európai országok, a lista
         végén az „Egyéb európai ország” (id 5000). Egyéb id: a city sorok,
         ahol megye megegyezik, de a saját id-jú sor kimarad. A lekérdezés a
-        slave-re megy. Session nem kell.
+        masterre megy. Session nem kell.
       security:
         - ApiKeyAuth: []
       requestBody:
@@ -1790,7 +1790,7 @@ paths:
         A legacy reg_get_city.php. id=5 budapesti kerületek (I–XXIII),
         negatív id-vel, adatbázis nélkül. 255 alatti egyéb id: city sorok
         az adott megyéből. 255 vagy nagyobb: ugyanaz, az id = megye ország-sor
-        nélkül. A lekérdezés a slave-re megy. Session nem kell.
+        nélkül. A lekérdezés a masterre megy. Session nem kell.
       security:
         - ApiKeyAuth: []
       requestBody:
@@ -2158,8 +2158,8 @@ paths:
         a Neked ajánljuk lista, két esemény, a látogatólisták, a kedvencek
         és a gyorskeresés alapértéke. A grafikon, a sikertörténet, a cikk
         és a „legutóbb őket láttad” lista nincs a válaszban. A webes
-        kampánysávok sincsenek. A nehéz listák a slave-ről jönnek. A profil,
-        a mentett keresés, a kupon és az olvasatlan levél a masterről jön.
+        kampánysávok sincsenek. A listák, a profil, a mentett keresés,
+        a kupon és az olvasatlan levél a masterről jön.
         A saved_searches táblát a végpont csak olvassa, type = auto, a
         legutóbbi search_date szerint. Ha a vars nem ad 18 és 99 közötti
         kort és férfi vagy nő nemet, az alap a tag kora mínusz 10 és plusz
@@ -2181,7 +2181,7 @@ paths:
         A profile.is_moderated igaz, ha a moderator táblában nincs sor
         a tagra; ha van sor, hamis. A számláló a masterről jön.
         A Neked ajánljuk lista a belépés PHP sessionjében marad. Az első
-        welcome hívás kéri le a slave-ről, a továbbiak ugyanazt a legfeljebb
+        welcome hívás kéri le a masterről, a továbbiak ugyanazt a legfeljebb
         12 sort adják, ugyanabban a sorrendben. Új belépés új listát kap.
         Üres találat is megmarad, nem kérdezzük le újra.
         Az első lekérdezésben az utolsó belépés legfeljebb 14 napja volt.
@@ -2368,7 +2368,7 @@ paths:
         csökkenő, azonos időnél id szerint csökkenő. Ha több auto sor
         jönne, csak az első marad. Nincs auto: previous null. Nincs hand:
         saved üres tömb. Mindkettő hiánya is 200. A name UTF-8. A vars
-        és a type nem megy ki. Az olvasás a slave-ről megy.
+        és a type nem megy ki. Az olvasás a masterről megy.
       security:
         - ApiKeyAuth: []
         - UserAuth: []
@@ -2530,8 +2530,8 @@ paths:
         sorrend 403, error vip_required. A -6, -7 és -12 preset nem
         VIP-nél ugyanígy 403, nem fut le helyette másik keresés. Egyedi
         szűrőnél a seen_me, not_seen_me, favorite_of és personality jelző
-        nem VIP-nél leesik. Vendégkeresés nincs. A nehéz SELECT a slave-en
-        fut, a mentés és a napló a masteren. Az egyedi keresés auto sort
+        nem VIP-nél leesik. Vendégkeresés nincs. A SELECT, a mentés és a
+        napló a masteren fut. Az egyedi keresés auto sort
         ír (previous_id, név: Előző keresésem). A save_name csak egyedi
         szűrőnél hoz létre hand sort (saved_id, saved_name). A preset és
         a betöltött mentett keresés nem ír auto sort. Idegen, hiányzó
@@ -2832,7 +2832,7 @@ paths:
       description: >-
         Ugyanaz a body, mint a POST /search_results. Csak azt adja meg,
         hány tag felel meg a szűrésnek. Nincs lap, kártya, filter és
-        mentés. A SELECT a slave-en fut, és ugyanaz a FROM/JOIN/WHERE,
+        mentés. A SELECT a masteren fut, és ugyanaz a FROM/JOIN/WHERE,
         mint a találati lista: a két számnak egyeznie kell. A page, a
         page_size és a sort nem változtat a számon. A page_size itt is
         11–99, különben 30, de a válaszban nincs benne. A hibás lap, a hibás sorrend és a
@@ -3594,8 +3594,8 @@ paths:
         lépteti. A has_more hamis, ha nincs következő lap: ilyenkor az
         app nem kér újabb adatot. A szerver 11 sort néz, és csak 10-et ad
         vissza, hogy a pontosan 10-zel osztható lista végén se kérjen
-        üres lapot. Minden olvasás a masterre megy, a fotó is, mert a
-        slave késése elrejtené az új levelet. A névkeresés a slave-en marad.
+        üres lapot. Minden olvasás a masteren megy, a fotó és a
+        névkeresés is.
       security:
         - ApiKeyAuth: []
         - UserAuth: []
@@ -3870,8 +3870,8 @@ paths:
         partner példánya. A before és az after
         együtt hibás. Üres messages a frissítésnél: nincs új levél. A
         has_more hamis értéke megállítja a visszafelé görgetést. Minden
-        olvasás a masterre megy, mert a slave késése elrejtené az új
-        levelet. A registered és a gold partner 404. A fejléc fotója
+        olvasás a masteren megy. A registered és a gold partner 404.
+        A fejléc fotója
         thumb250. Privát kép csak akkor, ha a néző a partner kedvence.
         A photo_moderatorban lévő kép kimarad. A szöveg nyers, nem HTML.
         A csatolmány URL-lista. Az online és a last_seen minden válasz
@@ -5091,7 +5091,7 @@ paths:
         között, hiányában a szekció saját lapmérete: events, favorites,
         blocked és uninteresting 20, a többi 10. Az 500. sor után nincs
         folytatás, a total ettől függetlenül a teljes darabszám. Minden
-        olvasás a slave-ről jön. A kártya thumb120 fotót, valódi nevet,
+        olvasás a masterről jön. A kártya thumb120 fotót, valódi nevet,
         kort, várost és státuszt visz, VIP-szűrés nélkül. Csak a
         contacted visibility adja a nincs-fotó képet. A lapok: events az event_log,
         egy személy és what egy naptári napon, csak active. favorited_by
@@ -5205,7 +5205,7 @@ paths:
         A partner shardja nem nyílik meg, a partner kedvence megmarad,
         értesítés nem megy. A hiányzó sor nem hiba. A removed a kért,
         összevont id-k száma. Utána egy csendes jelvényfrissítés megy a
-        hívónak, navigáció /kapcsolataim. A lista slave-ről olvas, az app
+        hívónak, navigáció /kapcsolataim. A lista a masterről olvas, az app
         a törölt id-ket helyben veszi ki.
       security:
         - ApiKeyAuth: []
@@ -5284,7 +5284,7 @@ paths:
         0. Negatív vagy tört offset 400. A sorrend order_id szerint csökkenő,
         a legnagyobb a profilkép: a profile mező csak azon a soron true.
         A tulajdonos a függő (pending) és a private képet is megkapja.
-        A leírás nem szerepel. Olvasás a slave-ről.
+        A leírás nem szerepel. Olvasás a masterről.
       security:
         - ApiKeyAuth: []
         - UserAuth: []
@@ -5830,7 +5830,7 @@ paths:
         Belépés kell. Vendég nincs. A member_id a megnyitott tag.
         A POST /profile szerződése és a megtekintés-napló nem változik:
         ez a hívás nem ír megtekintést és nem tárol listát. Minden
-        olvasása a slave-en fut. Saját adatlapnál is ez a kosár jár,
+        olvasása a masteren fut. Saját adatlapnál is ez a kosár jár,
         a néző kimarad a kártyák közül.
         Hibernált partnernél ugyanaz a blocked és alert_set, mint a
         POST /profile válasza. Tiltás, diplomás mód és contacted

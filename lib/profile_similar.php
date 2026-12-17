@@ -3,7 +3,7 @@
  * Hozzá hasonló tagok. A megnyitott tag neme, megyéje és korévtizede
  * a kosár. A pont a testalkat, a családi állapot, a végzettség, a
  * magasság és a friss belépés. Legfeljebb 12 publikus fotós kártya.
- * Minden olvasás slave. A szerver nem tárolja a listát.
+ * Minden olvasás a masteren megy. A szerver nem tárolja a listát.
  */
 
 require_once __DIR__ . '/profile.php';

@@ -246,7 +246,7 @@ return array(
         'photo_album' => array(
             'label' => 'Saját fotóalbum lap',
             'kind' => 'cases',
-            'note' => 'Session nélkül 401. A 12-es lap az űrlapról, slave-ről. Leírás nincs.',
+            'note' => 'Session nélkül 401. A 12-es lap az űrlapról, a masterről. Leírás nincs.',
         ),
         'photo_upload' => array(
             'label' => 'Fotó feltöltése',
@@ -325,7 +325,7 @@ return array(
             'kind' => 'script',
         ),
         'profile_similar_rules' => array(
-            'label' => 'Hozzá hasonló tagok pontja és slave kosara',
+            'label' => 'Hozzá hasonló tagok pontja és kosara',
             'kind' => 'script',
         ),
         'wink' => array(
@@ -489,12 +489,12 @@ return array(
         'reg_get_county' => array(
             'label' => 'Regisztráció: vármegye / ország',
             'kind' => 'cases',
-            'note' => 'Csak a DB előtti ág. A lista a slave-ről, az űrlapról.',
+            'note' => 'Csak a DB előtti ág. A lista a masterről, az űrlapról.',
         ),
         'reg_get_city' => array(
             'label' => 'Regisztráció: település / kerület',
             'kind' => 'cases',
-            'note' => 'A hibás id és a budapesti kerületek DB nélkül. A többi lista a slave-ről.',
+            'note' => 'A hibás id és a budapesti kerületek DB nélkül. A többi lista a masterről.',
         ),
         'reg_places' => array('label' => 'Regisztráció: helylista szabályok', 'kind' => 'script'),
         'coupon_redeem' => array(
@@ -558,7 +558,7 @@ return array(
             'kind' => 'script',
         ),
         'db_routing' => array(
-            'label' => 'Master/slave DB routing',
+            'label' => 'DB kapcsolat: csak master',
             'kind' => 'skip',
             'note' => 'A szerveren a mysqli be van töltve, a stubolt teszt nem futtatható. CLI nélkül ezt a suite-ot nem indítjuk.',
         ),
@@ -870,7 +870,7 @@ return array(
             'title' => 'POST /search_results',
             'script' => 'search_results',
             'method' => 'POST',
-            'note' => 'Élő session. Üres search_id a -2 (Nekem ajánlottak). A -2…-12 gyakori keresés, a pozitív id a saját mentett keresés. A page 1–100, üresen 1, mentettnél a tárolt lap. A page_size 11–99, üresen vagy tartományon kívül 30. A sort random, last_login, name, age, distance vagy registered. A nehéz olvasás a slave-en megy.',
+            'note' => 'Élő session. Üres search_id a -2 (Nekem ajánlottak). A -2…-12 gyakori keresés, a pozitív id a saját mentett keresés. A page 1–100, üresen 1, mentettnél a tárolt lap. A page_size 11–99, üresen vagy tartományon kívül 30. A sort random, last_login, name, age, distance vagy registered. Az olvasás a masteren megy.',
             'fields' => array(
                 array('name' => 'user_auth', 'label' => 'X-USER-AUTH', 'in' => 'header'),
                 array('name' => 'search_id', 'label' => 'search_id (üres: -2, vagy -2…-12, vagy mentett id)', 'in' => 'body'),
@@ -1352,7 +1352,7 @@ return array(
             'title' => 'POST /reg_get_county',
             'script' => 'reg_get_county',
             'method' => 'POST',
-            'note' => 'Éles adatbázis, slave. 0 = magyar vármegyék, 5000 = Európa.',
+            'note' => 'Éles adatbázis, master. 0 = magyar vármegyék, 5000 = Európa.',
             'fields' => array(
                 array('name' => 'id', 'label' => 'id', 'in' => 'body'),
             ),
@@ -1361,7 +1361,7 @@ return array(
             'title' => 'POST /reg_get_city',
             'script' => 'reg_get_city',
             'method' => 'POST',
-            'note' => 'Éles adatbázis, slave, kivéve id=5 (budapesti kerületek).',
+            'note' => 'Éles adatbázis, master, kivéve id=5 (budapesti kerületek).',
             'fields' => array(
                 array('name' => 'id', 'label' => 'id', 'in' => 'body'),
             ),

@@ -1,10 +1,7 @@
 <?php
 /**
- * Fixture: DB_SLAVE_* ki van töltve, de a kapcsolódás futásidőben
- * sikertelen (connect_error) -> db(true)-nak a masterre kell esnie, NEM
- * szabad hibát adnia a kliens felé. Emellett azt is ellenőrizzük, hogy egy
- * ismételt db(true) hívás nem próbálja meg újra a (tudottan elérhetetlen)
- * slave-et minden request-en belül. Lásd tests/db_routing.test.php.
+ * A db() és a db(true) ugyanazt a master kapcsolatot adja. A DB_SLAVE_*
+ * környezeti változók ki vannak töltve, és a kód nem nyit rájuk kapcsolatot.
  */
 
 if (extension_loaded('mysqli')) {
@@ -27,10 +24,6 @@ if (!class_exists('mysqli')) {
                 self::$construct_count[$host] = 0;
             }
             self::$construct_count[$host]++;
-
-            if ($host === 'slave-host') {
-                $this->connect_error = 'simulated connect failure';
-            }
         }
 
         public function set_charset($charset)
@@ -53,12 +46,16 @@ putenv('DB_SLAVE_PASS=slave_pass');
 require __DIR__ . '/../../config.inc.php';
 require __DIR__ . '/../../library.inc.php';
 
-$first = db(true);
-$second = db(true); // ismételt hívás egy "request" alatt
+$master = db();
+$also = db(true);
+$again = db(true);
 
 echo json_encode(array(
-    'fell_back_to_master' => ($first->host === 'master-host'),
-    'slave_tried_only_once' => (isset(mysqli::$construct_count['slave-host']) && mysqli::$construct_count['slave-host'] === 1),
+    'no_slave_constant' => !defined('DB_SLAVE_HOST') && !defined('DB_SLAVE_ENABLED'),
+    'master_host' => ($master->host === 'master-host'),
+    'true_is_master' => ($also->host === 'master-host'),
+    'same_object' => ($master === $also && $also === $again),
+    'latin1' => ($master->charset === 'latin1'),
+    'slave_not_contacted' => !isset(mysqli::$construct_count['slave-host']),
     'master_connected_once' => (isset(mysqli::$construct_count['master-host']) && mysqli::$construct_count['master-host'] === 1),
-    'second_call_also_master' => ($second->host === 'master-host'),
 )) . "\n";

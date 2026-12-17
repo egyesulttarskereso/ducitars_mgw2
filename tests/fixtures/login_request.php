@@ -27,7 +27,7 @@
  * itt egy minimális stub mysqli/mysqli_stmt/mysqli_result osztályt adunk,
  * ami mindig "nincs találat"-ot szimulál, így a script biztonságosan,
  * valódi DB nélkül is lefut egészen a 401-es "Sikertelen bejelentkezés"
- * válaszig. Lásd tests/fixtures/db_slave_configured_success.php a
+ * válaszig. Lásd tests/fixtures/db_master_only.php a
  * class_exists() vs. extension_loaded() early-binding csapdájáról.
  */
 

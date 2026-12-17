@@ -1,6 +1,6 @@
 <?php
 /**
- * Kapcsolataim kilenc listája. Minden olvasás a slave-en megy: lista,
+ * Kapcsolataim kilenc listája. Minden olvasás a masteren megy: lista,
  * darabszám és a thumb120 fotó. A 500. sornál a lap megáll, a total
  * a szűrés utáni teljes darab. A VIP-et nem nézi: a kártyán a valódi
  * név, kor, város és fotó van. Csak a contacted visibility adja a nincs-fotó képet.

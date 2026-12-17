@@ -7,7 +7,7 @@
  * A profil, a mentett keresés, a kupon, a moderátor-számláló és az
  * olvasatlan levél a masterről jön: egy sor, illetve a friss levél ne
  * maradjon le a replika késése miatt.
- * Az ajánlás, az esemény, a látogatók és a kedvencek listája a slave-en fut.
+ * Az ajánlás, az esemény, a látogatók és a kedvencek listája a masteren fut.
  * A Neked ajánljuk lista a sessionben marad: egy belépésen belül egyszer
  * kérdezzük le, a sorrenddel együtt. Először 14 napos belépés, ha nincs
  * meg a 12, ugyanazzal a szűréssel 30 nap, és ha még mindig hiányzik,

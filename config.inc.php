@@ -49,30 +49,9 @@ define('DB_USER', getenv('DB_USER') ? getenv('DB_USER') : '');
 define('DB_PASS', getenv('DB_PASS') ? getenv('DB_PASS') : '');
 
 /**
- * Egyetlen olvasási replika (slave) — a legacy kódban még db2/db3 néven volt
- * (két külön slave), de a valóságban már csak egy slave létezik. Ide csak
- * ÍRÁS NÉLKÜLI, "nehezebb" lekérdezések mehetnek — lásd
- * .cursor/rules/db-read-write-routing.mdc a döntési szabályért.
- *
- * Ha a DB_SLAVE_* env kulcsok nincsenek kitöltve, visszaesünk a master
- * kapcsolati adatokra (így lokális/dev környezetben slave-config nélkül is
- * működik minden). A db($use_slave = true) emellett futásidőben is
- * automatikusan a masterre esik vissza, ha a slave-hez való kapcsolódás
- * meghibásodna (lásd library.inc.php db()) — a slave csak optimalizáció,
- * sosem szabad miatta elérhetetlenné válnia egy endpointnak.
- *
- * DB_SLAVE_ENABLED=false: a slave ki van kapcsolva, db(true) a mastert
- * adja, és nem is próbál kapcsolódni. Üres vagy más érték: bekapcsolva.
+ * Csak a master SQL-szerver van. A db() és a db(true) is a DB_HOST
+ * kapcsolatot adja. Olvasási replika nincs.
  */
-$slaveEnabled = getenv('DB_SLAVE_ENABLED');
-define(
-    'DB_SLAVE_ENABLED',
-    !is_string($slaveEnabled) || !in_array(strtolower(trim($slaveEnabled)), array('0', 'false', 'no', 'off'), true)
-);
-define('DB_SLAVE_HOST', getenv('DB_SLAVE_HOST') ? getenv('DB_SLAVE_HOST') : DB_HOST);
-define('DB_SLAVE_NAME', getenv('DB_SLAVE_NAME') ? getenv('DB_SLAVE_NAME') : DB_NAME);
-define('DB_SLAVE_USER', getenv('DB_SLAVE_USER') ? getenv('DB_SLAVE_USER') : DB_USER);
-define('DB_SLAVE_PASS', getenv('DB_SLAVE_PASS') ? getenv('DB_SLAVE_PASS') : DB_PASS);
 
 /**
  * AES_PASSWD: a legacy MySQL AES_ENCRYPT kulcs (email-token, session,

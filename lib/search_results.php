@@ -1,8 +1,8 @@
 <?php
 /**
  * Keresés találati lista. A preset, a mentett vars és a kliens szűrő
- * ugyanabba az alakra áll össze. A nehéz SELECT a slave-en fut,
- * a mentés és a napló a masteren.
+ * ugyanabba az alakra áll össze. A SELECT, a mentés és a napló
+ * a masteren fut.
  *
  * A 2000 lapos számláló és a spam-riasztás nincs benne.
  *
@@ -1497,7 +1497,7 @@ function search_results_query(array $filter, int $viewerId, array $profile, bool
 
 /**
  * Ugyanaz a szűrés, mint a lista, DISTINCT tagokra számolva.
- * Nincs sorrend, lapozás és kártya-allekérdezés. A SELECT a slave-en fut.
+ * Nincs sorrend, lapozás és kártya-allekérdezés. A SELECT a masteren fut.
  *
  * @param array<string, mixed> $filter
  * @param array<string, mixed> $profile
@@ -1884,7 +1884,7 @@ function search_results_fail(string $step, int $errno = 0): never
     json_response(array('success' => false, 'error' => 'Belső szerverhiba'), 500);
 }
 
-/** A távolság-táblák a fő szerveren vannak. A slave-en a from_N join 500. */
+/** A from_N join is a masteren fut. A régi jelölés a hívó bool. */
 function search_results_on_slave(string $sql): bool
 {
     return !str_contains($sql, '`.`from_');

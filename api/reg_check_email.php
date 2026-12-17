@@ -21,8 +21,8 @@
  * 400: a cím nem fogadható el / the address is rejected
  * 429: túl sok próbálkozás egy IP-ről / too many attempts from one IP
  *
- * Az olvasások masteren mennek, hogy egy friss foglalás ne maradjon le a slave miatt.
- * Reads use the master so a just-taken address is not missed on the replica.
+ * Az olvasások a masteren mennek, hogy a friss foglalás látszódjon.
+ * Reads use the master so a just-taken address is visible.
  */
 
 require_once __DIR__ . '/../config.inc.php';

@@ -283,8 +283,8 @@ function messages_search_bind(mysqli_stmt $stmt, string $types, array $values): 
 /**
  * @param list<int> $partnerIds
  * @return array<int, string> partner id => bélyeg URL
- * A $useSlave hamis az üzenetlistánál: ott a master kell, a friss levél miatt.
- * A névkeresés az alapértelmezett slave-en marad. A $variant thumb120, thumb250 vagy thumb400.
+ * A $useSlave a régi jelölés. Az üzenetlista és a névkeresés is a masteren megy.
+ * A $variant thumb120, thumb250 vagy thumb400.
  */
 function messages_search_photo_urls(int $viewerId, array $partnerIds, bool $useSlave = true, string $variant = 'thumb120'): array
 {

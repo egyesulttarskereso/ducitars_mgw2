@@ -4,7 +4,7 @@
  *
  * Ugyanaz a bemenet, mint a POST /search_results. Csak a találatok
  * számát adja. A szűrés a search_results_match() darabja, a lista
- * total mezőjével egyeznie kell. A SELECT a slave-en fut.
+ * total mezőjével egyeznie kell. A SELECT a masteren fut.
  * Nem ment és nem ír naplót.
  *
  * Fejlécek: X-API-KEY, X-USER-AUTH

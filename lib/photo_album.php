@@ -1,7 +1,7 @@
 <?php
 /**
  * Saját fotóalbum. A legnagyobb order_id a profilkép. A lista 12-es lap,
- * a slave-ről. Az írás a masteren megy, a photos shard MyISAM, ezért a
+ * a masterről. Az írás is a masteren megy, a photos shard MyISAM, ezért a
  * sorrend és az új sor LOCK TABLES alatt készül. A leírás nem megy ki
  * és nem jön be. A láthatóság vip mezőjét a kliens adja.
  */
