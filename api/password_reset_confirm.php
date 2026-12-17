@@ -9,13 +9,14 @@
  * ugyanezt számolja újra a members.email oszlopon. Státusz: active,
  * hibernated, registered. Hibernáltnál a members_datas_hibernated,
  * különben a members_datas password_enc mezője kapja az új
- * HEX(AES_ENCRYPT) jelszót. A jelszó nem kerül a naplóba.
+ * sha1(jelszó + 8 karakteres só) értéket. A jelszó nem kerül a naplóba.
  *
  * English summary. POST /password_reset_confirm needs X-API-KEY and
  * { token, password, password_confirm }. The token is HEX(AES_ENCRYPT)
  * of the stored email. Status must be active, hibernated, or registered.
  * Hibernated rows update members_datas_hibernated; the others update
- * members_datas.password_enc. The password is not logged.
+ * members_datas.password_enc with sha1 plus an 8-character salt.
+ * The password is not logged.
  *
  * 200: { success: true, message }
  * 400: a két jelszó, a minta, vagy a token
@@ -68,11 +69,7 @@ try {
         json_response(array('success' => false, 'error' => 'Belső szerverhiba'), 500);
     }
 
-    $passwordHex = legacy_aes_encrypt_hex(request_field('password'));
-    if ($passwordHex === null || $passwordHex === '') {
-        app_log('password_reset_confirm', 'encrypt empty member=' . $member['id']);
-        json_response(array('success' => false, 'error' => 'Belső szerverhiba'), 500);
-    }
+    $passwordEnc = password_enc_from_password(request_field('password'));
 
     $stmt = db()->prepare($sql);
     if ($stmt === false) {
@@ -80,7 +77,7 @@ try {
         json_response(array('success' => false, 'error' => 'Belső szerverhiba'), 500);
     }
     $memberId = $member['id'];
-    $stmt->bind_param('si', $passwordHex, $memberId);
+    $stmt->bind_param('si', $passwordEnc, $memberId);
     if (!$stmt->execute()) {
         app_log('password_reset_confirm', 'update execute errno=' . $stmt->errno . ' member=' . $memberId);
         $stmt->close();

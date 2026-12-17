@@ -6,6 +6,7 @@
  */
 
 require_once __DIR__ . '/profile.php';
+require_once __DIR__ . '/password_enc.php';
 
 const PROFILE_EDIT_EMPTY = '- nincs kitöltve -';
 
@@ -1376,15 +1377,12 @@ function profile_edit_save_settings(int $memberId, array $json): void
         $types .= 's';
         $params[] = $parsed['push'][$key];
     }
-    $passwordHex = null;
+    $passwordEnc = null;
     if ($parsed['password'] !== '') {
-        $passwordHex = legacy_aes_encrypt_hex($parsed['password']);
-        if ($passwordHex === null || $passwordHex === '') {
-            profile_edit_fail('profile_settings', 'password encrypt empty');
-        }
+        $passwordEnc = password_enc_from_password($parsed['password']);
         $sets[] = 'password_enc = ?';
         $types .= 's';
-        $params[] = $passwordHex;
+        $params[] = $passwordEnc;
     }
     $types .= 'i';
     $params[] = $memberId;
@@ -1411,8 +1409,8 @@ function profile_edit_save_settings(int $memberId, array $json): void
     if ($vip && $parsed['adverts'] !== null) {
         $session['md_adverts'] = $parsed['adverts'];
     }
-    if ($passwordHex !== null) {
-        $session['md_password'] = $passwordHex;
+    if ($passwordEnc !== null) {
+        $session['md_password'] = $passwordEnc;
     }
     profile_edit_session($session);
     json_response(array('success' => true));

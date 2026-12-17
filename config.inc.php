@@ -75,19 +75,10 @@ define('DB_SLAVE_USER', getenv('DB_SLAVE_USER') ? getenv('DB_SLAVE_USER') : DB_U
 define('DB_SLAVE_PASS', getenv('DB_SLAVE_PASS') ? getenv('DB_SLAVE_PASS') : DB_PASS);
 
 /**
- * ⚠️ TUDATOSAN VÁLLALT SECURITY DEBT (felhasználói döntés, nem az AI
- * javaslata): a members_datas.password_enc oszlop MySQL AES_ENCRYPT()-tel
- * (reverzibilis titkosítás, NEM hash) van tárolva. Ez ütközik a
- * security-standards.mdc szabállyal (password_hash()/verify() lenne az
- * elvárt), de a jelszavakat más, még nem migrált endpointok is használják
- * ugyanígy, ezért most NEM váltunk password_hash()-re — ezt egy külön,
- * jövőbeli feladatként kell elvégezni (batch-migráció: AES_PASSWD-vel
- * visszafejtve + password_hash()-elve egy új oszlopba, a régi password_enc
- * érintése/törlése nélkül, hogy a legacy www.ducitars.hu tovább működjön).
- * Lásd AUTH.md.
- *
- * AES_PASSWD: a "fő config"-ból (../www3/config.inc.php) származó titkos
- * kulcs — PLACEHOLDER, amíg a valós értéket meg nem kapjuk.
+ * AES_PASSWD: a legacy MySQL AES_ENCRYPT kulcs (email-token, session,
+ * token_id). A members_datas.password_enc nem ezt használja: a webes
+ * sha1(jelszó + 8 karakteres só) és a só, lásd lib/password_enc.php.
+ * A kulcs a fő configból jön. Üres értéknél az AES-es tokenek nem készülnek el.
  */
 define('AES_PASSWD', getenv('AES_PASSWD') ? getenv('AES_PASSWD') : '');
 

@@ -46,6 +46,7 @@ require_once __DIR__ . '/../config.inc.php';
 require_once __DIR__ . '/../library.inc.php';
 mgw2_api('reg_handler');
 require_once __DIR__ . '/../lib/session_token.php';
+require_once __DIR__ . '/../lib/password_enc.php';
 require_once __DIR__ . '/../lib/reg_profile.php';
 
 try {
@@ -235,12 +236,14 @@ function reg_handler_save_temp(): void
 
 /**
  * A 8. lépés beszúrása. LOCK TABLES, majd MAX(id)+1; ha 1 jönne ki, 100000.
- * A jelszó 4 számjegy, HEX(AES_ENCRYPT), ugyanígy a token_id. A members_datas
+ * A jelszó 4 számjegy, a webes sha1 + 8 karakteres só formában. A token_id
+ * marad HEX(AES_ENCRYPT). A members_datas
  * kötelező, default nélküli oszlopai explicit értéket kapnak, abcd = 'D'.
  * A zárolás a finally-ban feloldódik. Utána a reg_handler_after_insert fut.
  *
  * Step 8 insert. LOCK TABLES, then MAX(id)+1; if that would be 1, use 100000.
- * The password is 4 digits, stored as HEX(AES_ENCRYPT), and so is token_id.
+ * The password is 4 digits, stored as sha1 plus an 8-character salt.
+ * token_id stays HEX(AES_ENCRYPT).
  * members_datas columns that are NOT NULL without a default are set explicitly,
  * abcd = 'D'. The lock is released in finally. reg_handler_after_insert runs after.
  */
@@ -314,6 +317,7 @@ function reg_handler_insert_member(): int
     $city = to_db_charset($residence['city']);
     $district = to_db_charset($residence['district']);
     $password = reg_new_password();
+    $passwordEnc = password_enc_from_password($password);
     $referrer = 'pm';
     $aes = AES_PASSWD;
 
@@ -356,7 +360,7 @@ function reg_handler_insert_member(): int
         }
         $memberStmt->close();
 
-        $dataSql = 'INSERT INTO members_datas SET id = ?, password_enc = HEX(AES_ENCRYPT(?, ?)), '
+        $dataSql = 'INSERT INTO members_datas SET id = ?, password_enc = ?, '
             . 'reg_time = NOW(), birthday = ?, zodiac = ?, sexuality = ?, residence2 = ?, residence_district = ?, '
             . 'sexuality_male = ?, sexuality_female = ?, s_sexuality_male = ?, s_sexuality_female = ?, '
             . 'about_me = ?, children = ?, children_want = ?, marital_status = ?, height = ?, '
@@ -375,10 +379,9 @@ function reg_handler_insert_member(): int
         }
         $idForToken = (string) $nextId;
         $dataStmt->bind_param(
-            'i' . str_repeat('s', 27),
+            'i' . str_repeat('s', 26),
             $nextId,
-            $password,
-            $aes,
+            $passwordEnc,
             $birthday,
             $zodiac,
             $sexuality,

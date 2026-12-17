@@ -207,6 +207,23 @@ check(
 );
 
 $loginSrc = (string) file_get_contents(dirname(__DIR__) . '/api/login.php');
+require_once dirname(__DIR__) . '/lib/password_enc.php';
+$loginSalt = 'oQ8wb2Vx';
+$loginPlain = password_enc_web_password(urldecode('6360'));
+$loginStored = sha1($loginPlain . $loginSalt) . $loginSalt;
+check('login a do_login sojaval egyezik', password_enc_same($loginStored, password_enc_expected($loginPlain, $loginStored)), $failures);
+check('login masik jelszo nem egyezik', password_enc_same($loginStored, password_enc_expected('masik', $loginStored)) === false, $failures);
+check('login html specialis a sha1 elott', password_enc_web_password('a<b') === 'a&lt;b', $failures);
+check('login rovid tarolt nem egyezik', password_enc_same('abc', $loginStored) === false, $failures);
+check(
+    'login a do_login sorrendjet koveti es a jelszo nincs az SQL-ben',
+    str_contains($loginSrc, 'password_enc_web_password(db()->real_escape_string(urldecode($password)))')
+        && str_contains($loginSrc, 'login_first_password_enc(')
+        && str_contains($loginSrc, "bind_param('s', \$emailDb)")
+        && !str_contains($loginSrc, 'legacy_aes_encrypt_hex')
+        && !str_contains($loginSrc, 'AES_ENCRYPT'),
+    $failures
+);
 $mailPos = strpos($loginSrc, "send_site_mail(\$email, \$mail['subject'], \$mail['body'], true)");
 $pushPos = strpos($loginSrc, 'badge_push_hibernate($alertMemberId, $memberId)');
 $continuePos = strpos($loginSrc, "hibernate alert mail fail member_id=");

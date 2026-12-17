@@ -65,6 +65,16 @@ check('vissza kerulet', $place['continent'] === '0' && $place['county'] === '5' 
 $continent = profile_edit_place(5003, '', 0);
 check('vissza kontinens', $continent['continent'] === '5003' && $continent['city'] === '', $failures);
 
+$settingsSalt = 'cafebabe';
+$settingsStored = password_enc_from_password('Ab1!', $settingsSalt);
+check('beallitas sha1+so', $settingsStored === sha1('Ab1!' . $settingsSalt) . $settingsSalt && password_enc_matches('Ab1!', $settingsStored), $failures);
+$settingsSrc = (string) file_get_contents(__DIR__ . '/../lib/profile_edit.php');
+check(
+    'beallitas a sha1 formatumot irja',
+    str_contains($settingsSrc, 'password_enc_from_password($parsed[\'password\'])')
+        && !str_contains($settingsSrc, 'legacy_aes_encrypt_hex'),
+    $failures
+);
 check('jelszo jo', profile_edit_password_ok('Ab1!'), $failures);
 check('jelszo rovid', profile_edit_password_ok('ab1') === false, $failures);
 check('jelszo ekezet', profile_edit_password_ok('áéíó') === false, $failures);

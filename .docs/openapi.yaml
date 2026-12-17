@@ -815,7 +815,8 @@ paths:
         a ^[0-9A-Za-z!@#$%]{4,20}$ mintára. A találat státusza active,
         hibernated vagy registered. Hibernáltnál a members_datas_hibernated,
         különben a members_datas password_enc mezője kapja az új
-        HEX(AES_ENCRYPT) jelszót. Az írás a masteren megy. A keresés a
+        sha1(jelszó + 8 karakteres só) és só értéket, 48 kisbetűs hex.
+        Az írás a masteren megy. A keresés a
         slave-en fut. IP-nként 10 kérés / 15 perc. A jelszó nem kerül a naplóba.
       security:
         - ApiKeyAuth: []
@@ -897,7 +898,10 @@ paths:
       description: >-
         Kanonikus kliensútvonal: POST /login. A handler az api/login.php.
         Nincs check_belepes és nincs reg_check_belepes.
-        Ellenőrzi az email/jelszó párost, és sikeres bejelentkezés esetén
+        Ellenőrzi az email/jelszó párost. A jelszó a webes do_login
+        szerint megy: a só az első élő password_enc utolsó 8 karaktere
+        (élő sor nélkül a hibernálté), a tárolt érték sha1 és a só.
+        A jelszó nem kerül az SQL-be. Sikeres bejelentkezés esetén
         egy X-USER-AUTH tokent ad vissza (a PHP session_id() titkosított
         formája). Kétrétegű brute-force védelem, mindkettő email-alapú
         (nem IP-alapú): (1) max. 10 próbálkozás / 5 perc (sliding window);
@@ -7034,8 +7038,9 @@ paths:
       description: >-
         Belépés kell. A kapcsolók boolok. A jelszó üresen nem változik.
         Ha van, a password és a password_confirm egyezzen, és illeszkedjen
-        a ^[0-9A-Za-z!@#$%]{4,20}$ mintára. Tárolás a webes AES hex alakban
-        a password_enc oszlopba. A sessionbe a titkosított alak kerül.
+        a ^[0-9A-Za-z!@#$%]{4,20}$ mintára. Tárolás a webes alakban a
+        password_enc oszlopba: sha1(jelszó + 8 karakteres só) és a só.
+        A sessionbe ez a tárolt érték kerül.
         A visibility és az adverts csak akkor íródik, ha a tag VIP
         (subscription_time legalább a most) és a kulcs a törzsben van.
         Nem VIP-nél a két mező kimarad az UPDATE-ből. A négy push bool

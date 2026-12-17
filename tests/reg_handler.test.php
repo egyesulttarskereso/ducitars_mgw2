@@ -7,6 +7,7 @@
 require_once __DIR__ . '/../config.inc.php';
 require_once __DIR__ . '/../library.inc.php';
 require_once __DIR__ . '/../lib/reg_profile.php';
+require_once __DIR__ . '/../lib/password_enc.php';
 
 $failures = 0;
 
@@ -81,6 +82,18 @@ $mailAlt = reg_welcome_mail(2, 1, 'Anna', 'a@b.hu', '1234', 'Ducitárs.hu', 'htt
 check(
     'masik valtozat ugyanaz a jelszosor',
     str_contains($mailAlt['body'], 'Jelszó: 1234</span><br>(a Profilszerkesztésben megváltoztathatod)'),
+    $failures
+);
+
+$regSalt = 'deadbeef';
+$regStored = password_enc_from_password('1234', $regSalt);
+check('reg sha1+so', $regStored === sha1('1234' . $regSalt) . $regSalt && password_enc_matches('1234', $regStored), $failures);
+$regSrc = (string) file_get_contents(__DIR__ . '/../api/reg_handler.php');
+check(
+    'reg a sha1 formatumot irja',
+    str_contains($regSrc, 'password_enc_from_password($password)')
+        && str_contains($regSrc, 'password_enc = ?')
+        && !str_contains($regSrc, 'password_enc = HEX(AES_ENCRYPT'),
     $failures
 );
 

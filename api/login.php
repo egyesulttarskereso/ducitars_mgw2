@@ -18,11 +18,11 @@
  * sémáért, .cursor/rules/db-read-write-routing.mdc a DB routing
  * döntésekért.
  *
- * ⚠️ TUDATOSAN VÁLLALT SECURITY DEBT (felhasználói döntés): a jelszót
- * MySQL AES_ENCRYPT()-tel (reverzibilis titkosítás, nem hash) ellenőrizzük
- * — lásd config.inc.php AES_PASSWD megjegyzését. Ez security debt, NEM új
- * javaslat — a döntés az volt, hogy most nem váltunk password_hash()-re,
- * mert más, még nem migrált endpointok is ugyanezt az oszlopot használják.
+ * A jelszó a webes do_login.php szerint megy: urldecode, latin1
+ * real_escape_string, htmlspecialchars ENT_QUOTES ISO-8859-1, aztán
+ * sha1(jelszó + só) . só. A só az első élő password_enc utolsó 8
+ * karaktere, élő sor nélkül a hibernálté. A sha1() 40 kisbetűs hex.
+ * A jelszó nem kerül SQL-be. Az AES kulcs ehhez a mezőhöz nem kell.
  *
  * ⚠️ ELTÉRÉS a legacy scripttől (tudatos döntés, lásd chat):
  *   - Nincs edt_password_cr (email-linkes, jelszó nélküli) belépési mód —
@@ -66,8 +66,11 @@
  * refresh_token, token_id, session_token_id, user_id, user_name, photo,
  * vip_status, app_account_token, and last_login_time (the previous login,
  * before this one updates the column).
- * The password is checked with MySQL AES_ENCRYPT (reversible, not a hash).
- * That is accepted debt: other endpoints still use the same column.
+ * The password follows do_login.php: urldecode, latin1 real_escape_string,
+ * htmlspecialchars ENT_QUOTES ISO-8859-1, then sha1(password + salt) plus
+ * that salt. The salt is the last 8 characters of the first live
+ * password_enc, or the hibernated one when no live row exists. The
+ * password stays out of SQL.
  * There is no password-less email-link login. The HTTP body is a small
  * slice of the legacy profile; the full snapshot stays in
  * $_SESSION['sess_member_all_data'], already converted to UTF-8.
@@ -85,6 +88,7 @@
 require_once __DIR__ . '/../config.inc.php';
 require_once __DIR__ . '/../library.inc.php';
 mgw2_api('login');
+require_once __DIR__ . '/../lib/password_enc.php';
 require_once __DIR__ . '/../lib/session_token.php';
 require_once __DIR__ . '/../lib/member_session.php';
 require_once __DIR__ . '/../lib/refresh_token.php';
@@ -194,15 +198,39 @@ function build_login_select_sql(string $dataTable): string
 }
 
 /**
- * Lekéri az email-re illő sor(oka)t egy adott táblából, és PHP-oldalon
- * ellenőrzi a jelszót (hash_equals() az AES_ENCRYPT-elt formára) — így a
- * jelszó SOHA nem kerül bele nyers SQL-be (mindenhol prepared statement).
+ * Az első password_enc, INNER JOIN, ahogy a do_login a sót kiolvassa.
+ * Nincs sor: null. Üres oszlop: üres string, a só ettől még ez marad.
+ */
+function login_first_password_enc(string $dataTable, string $emailDb): ?string
+{
+    if ($dataTable !== 'members_datas' && $dataTable !== 'members_datas_hibernated') {
+        return null;
+    }
+    $sql = 'SELECT md.password_enc AS password_enc FROM members m INNER JOIN ' . $dataTable
+        . " md ON md.id = m.id WHERE m.email = ? AND m.status <> 'deleted'";
+    $stmt = db()->prepare($sql);
+    $stmt->bind_param('s', $emailDb);
+    $stmt->execute();
+    $result = $stmt->get_result();
+    $row = $result->fetch_assoc();
+    $stmt->close();
+    if (!is_array($row)) {
+        return null;
+    }
+    return is_string($row['password_enc']) ? $row['password_enc'] : '';
+}
+
+/**
+ * Lekéri az email-re illő sor(oka)t egy adott táblából, és a már kiszámolt
+ * teljes password_enc értékhez hasonlít (hash_equals). A jelszó nem kerül
+ * az SQL-be (prepared statement). A só a do_login szerint egy érték,
+ * nem soronként új.
  * Visszaadja: array($talalt_sor_vagy_null, $talalatok_szama).
  * A $talalatok_szama pontosan 1 kell legyen a sikeres bejelentkezéshez —
  * ezzel replikáljuk a legacy "num_rows!=1 -> failure" viselkedést (pl.
  * duplikált email esetén szándékosan NEM léptet be).
  */
-function fetch_matching_member(string $dataTable, string $emailDb, ?string $expectedPasswordEnc): array
+function fetch_matching_member(string $dataTable, string $emailDb, string $expectedPasswordEnc): array
 {
     $stmt = db()->prepare(build_login_select_sql($dataTable));
     $stmt->bind_param('s', $emailDb);
@@ -213,7 +241,8 @@ function fetch_matching_member(string $dataTable, string $emailDb, ?string $expe
     $matchedRow = null;
     $matchCount = 0;
     while ($row = $result->fetch_array(MYSQLI_ASSOC)) {
-        if ($expectedPasswordEnc !== null && !empty($row['md_password']) && hash_equals($expectedPasswordEnc, $row['md_password'])) {
+        $stored = isset($row['md_password']) && is_string($row['md_password']) ? $row['md_password'] : '';
+        if (password_enc_same($stored, $expectedPasswordEnc)) {
             $matchCount++;
             $matchedRow = $row;
         }
@@ -234,7 +263,15 @@ function insert_login_log(int $memberId, string $emailDb, string $success, strin
 }
 
 // --- Élő tag keresése, majd (ha nincs) hibernált tag keresése ---
-$expectedPasswordEnc = legacy_aes_encrypt_hex($password);
+// A do_login sorrendje: urldecode, real_escape_string, htmlspecialchars,
+// só az első élő password_enc végéről, élő sor nélkül a hibernáltéról.
+// Ugyanez a kész hash megy a hibernált SELECT-re is, ha az élő nulla sor.
+$passwordForHash = password_enc_web_password(db()->real_escape_string(urldecode($password)));
+$saltSource = login_first_password_enc('members_datas', $emailDb);
+if ($saltSource === null) {
+    $saltSource = login_first_password_enc('members_datas_hibernated', $emailDb);
+}
+$expectedPasswordEnc = password_enc_expected($passwordForHash, $saltSource ?? '');
 
 [$memberAllData, $liveMatchCount] = fetch_matching_member('members_datas', $emailDb, $expectedPasswordEnc);
 $hibernated = false;

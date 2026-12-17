@@ -23,7 +23,7 @@
  *
  * Ha egy teszteset túljut a validáción ÉS a rate limiten (pl. a
  * rate-limit teszt "még átmegy" próbálkozásai), a login.php tovább fut
- * DB-kódba (legacy_aes_encrypt_hex(), fetch_matching_member() stb.) — ehhez
+ * DB-kódba (fetch_matching_member(), a sha1 ellenőrzés) — ehhez
  * itt egy minimális stub mysqli/mysqli_stmt/mysqli_result osztályt adunk,
  * ami mindig "nincs találat"-ot szimulál, így a script biztonságosan,
  * valódi DB nélkül is lefut egészen a 401-es "Sikertelen bejelentkezés"

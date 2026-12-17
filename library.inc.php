@@ -905,12 +905,9 @@ function require_admin_basic_auth(): void
  * ⚠️ LEGACY-KOMPATIBILITÁSI SEGÉDFÜGGVÉNY, NEM saját auth-hoz való.
  *
  * MySQL AES_ENCRYPT()-tel titkosít egy értéket (HEX kódolással), az
- * AES_PASSWD kulccsal — ugyanaz a mechanizmus, mint a régi
- * (www.ducitars.hu/mgw.ducitars.hu) rendszerben. Ez SZÁNDÉKOSAN reverzibilis
- * titkosítás, NEM hash — csak azért létezik, hogy a login.php a meglévő
- * members_datas.password_enc oszloppal (és egyéb legacy AES-tokenekkel,
- * pl. deep linkekhez) kompatibilis maradjon. Lásd config.inc.php AES_PASSWD
- * megjegyzését és AUTH.md-t a tudatosan vállalt security debt indoklásáért.
+ * AES_PASSWD kulccsal. Session-azonosító, tag-azonosító és email-token
+ * mezőkhöz való. A members_datas.password_enc nem ez: azt a
+ * password_enc_from_password() írja, sha1 és 8 karakteres só.
  *
  * SOHA ne használd ezt saját X-USER-AUTH tokenhez — arra a
  * session_token_encode() (AES-256-GCM) van, lásd lib/session_token.php.

@@ -2,8 +2,12 @@
 /**
  * Elfelejtett jelszó. A cím a members és a members_datas, majd ha ott
  * nincs sor, a members_datas_hibernated táblában kereshető. A levél
- * linkje a tárolt email HEX(AES_ENCRYPT) értéke.
+ * linkje a tárolt email HEX(AES_ENCRYPT) értéke. Az új jelszó a
+ * password_enc oszlopba a webes sha1 + 8 karakteres só formában kerül
+ * (password_enc_from_password), nem HEX(AES_ENCRYPT).
  */
+
+require_once __DIR__ . '/password_enc.php';
 
 /** Üres vagy használhatatlan cím. A legacy ugyanazt a mondatot írta ki. */
 function password_reset_email_error(string $email): ?string

@@ -59,4 +59,25 @@ check('jelszo nincs a linkben', !str_contains($mail['body'], 'edt_password'), $f
 check('nev kiemelve', str_contains($mail['body'], 'Anna &lt;script&gt;'), $failures, $mail['body']);
 check('site link', str_contains($mail['body'], 'href="https://www.ducitars.hu"'), $failures);
 
+$resetSalt = '0123abcd';
+$resetStored = password_enc_from_password('Ab1!', $resetSalt);
+check('csere sha1+so', $resetStored === sha1('Ab1!' . $resetSalt) . $resetSalt && strlen($resetStored) === 48, $failures);
+check('csere egyezes', password_enc_matches('Ab1!', $resetStored) && password_enc_matches('Ab12', $resetStored) === false, $failures);
+$resetFresh = password_enc_from_password('Ab1!');
+$resetFreshSalt = substr($resetFresh, -8);
+check(
+    'uj so a regisztracio mintaja',
+    strlen($resetFreshSalt) === 8
+        && ctype_xdigit($resetFreshSalt)
+        && $resetFresh === sha1('Ab1!' . $resetFreshSalt) . $resetFreshSalt,
+    $failures
+);
+$confirmSrc = (string) file_get_contents(__DIR__ . '/../api/password_reset_confirm.php');
+check(
+    'confirm a sha1 formatumot irja',
+    str_contains($confirmSrc, 'password_enc_from_password(request_field(\'password\'))')
+        && !str_contains($confirmSrc, 'legacy_aes_encrypt_hex'),
+    $failures
+);
+
 exit($failures === 0 ? 0 : 1);
