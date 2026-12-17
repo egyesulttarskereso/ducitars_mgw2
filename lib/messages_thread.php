@@ -620,6 +620,11 @@ function messages_thread_select(string $sql, string $types, array $values, int $
 {
     $db = db();
     $stmt = $db->prepare($sql);
+    if ($stmt === false && str_contains($sql, 'is_ai')) {
+        app_log('messages_thread', 'prepare without is_ai errno=' . $db->errno);
+        $sql = str_replace("\n    is_ai", '', $sql);
+        $stmt = $db->prepare($sql);
+    }
     if ($stmt === false) {
         messages_thread_fail($memberId, 'prepare', $db->errno);
     }

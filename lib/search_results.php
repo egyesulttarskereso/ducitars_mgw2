@@ -1884,13 +1884,19 @@ function search_results_fail(string $step, int $errno = 0): never
     json_response(array('success' => false, 'error' => 'Belső szerverhiba'), 500);
 }
 
+/** A távolság-táblák a fő szerveren vannak. A slave-en a from_N join 500. */
+function search_results_on_slave(string $sql): bool
+{
+    return !str_contains($sql, '`.`from_');
+}
+
 /**
  * @param list<int|string> $params
  * @return array{rows: list<array<string, mixed>>, total: int}
  */
-function search_results_select(string $sql, string $types, array $params): array
+function search_results_select(string $sql, string $types, array $params, bool $slave = true): array
 {
-    $db = db(true);
+    $db = $slave ? db(true) : db();
     $stmt = $db->prepare($sql);
     if ($stmt === false) {
         search_results_fail('select prepare', (int) $db->errno);
@@ -2419,9 +2425,13 @@ function search_results_count_fail(string $step, int $errno = 0): never
 /**
  * @param list<int|string> $params
  */
-function search_results_count_select(string $sql, string $types, array $params): int
+function search_results_count_select(string $sql, string $types, array $params, bool $slave = true): int
 {
-    $db = db(true);
+    if ($slave) {
+        $db = db(true);
+    } else {
+        $db = db();
+    }
     $stmt = $db->prepare($sql);
     if ($stmt === false) {
         search_results_count_fail('count prepare', (int) $db->errno);
@@ -2461,7 +2471,7 @@ function search_results_count_for_member(int $memberId, array $profile, int $cou
     }
     return array(
         'success' => true,
-        'total' => search_results_count_select($built['sql'], $built['types'], $built['params']),
+        'total' => search_results_count_select($built['sql'], $built['types'], $built['params'], search_results_on_slave($built['sql'])),
     );
 }
 
@@ -2484,7 +2494,7 @@ function search_results_for_member(int $memberId, array $profile, int $county, b
     if ($built === null) {
         search_results_fail('query');
     }
-    $selected = search_results_select($built['sql'], $built['types'], $built['params']);
+    $selected = search_results_select($built['sql'], $built['types'], $built['params'], search_results_on_slave($built['sql']));
     $ids = array();
     foreach ($selected['rows'] as $row) {
         $ids[] = (int) $row['user_id'];

@@ -632,6 +632,38 @@ function profile_one(string $label, string $sql, string $types, array $params, b
 }
 
 /**
+ * Kiegészítő olvasás. A hiba naplóz, a lap ettől még megnyílik.
+ *
+ * @param list<int|string> $params
+ * @return array<string, mixed>|null
+ */
+function profile_try_one(string $label, string $sql, string $types, array $params, bool $slave): ?array
+{
+    $db = db($slave);
+    $stmt = $db->prepare($sql);
+    if ($stmt === false) {
+        app_log('profile', $label . ' prepare errno=' . $db->errno);
+        return null;
+    }
+    if (!profile_bind($stmt, $types, $params) || !$stmt->execute()) {
+        $errno = $stmt->errno;
+        $stmt->close();
+        app_log('profile', $label . ' exec errno=' . $errno);
+        return null;
+    }
+    $result = $stmt->get_result();
+    if ($result === false) {
+        $errno = $stmt->errno;
+        $stmt->close();
+        app_log('profile', $label . ' result errno=' . $errno);
+        return null;
+    }
+    $row = $result->fetch_assoc();
+    $stmt->close();
+    return is_array($row) ? $row : null;
+}
+
+/**
  * @param list<int|string> $params
  */
 function profile_exec(string $label, string $sql, string $types, array $params): void
@@ -716,7 +748,6 @@ function profile_data_sql(): string
         md.diploma_mode AS diploma_mode,
         md.pay_vipplus_mode AS pay_vipplus_mode,
         md.ivr AS ivr,
-        md.alert_push_seen_me AS alert_push_seen_me,
         IF(md.mobile_num <> \'\', \'yes\', \'no\') AS has_mobile,
         ml.last_login_time AS last_login_time,
         city.nev AS city_name,
@@ -980,7 +1011,10 @@ function profile_deliver(int $viewerId, array $parsed): void
         ));
     }
 
-    $row = profile_one('data', profile_data_sql(), 'i', array($profileId), true);
+    $row = profile_try_one('data', profile_data_sql(), 'i', array($profileId), true);
+    if (!is_array($row)) {
+        $row = profile_one('data', profile_data_sql(), 'i', array($profileId), false);
+    }
     $self = $viewerId === $profileId;
     $viewerContacts = profile_contact_types($viewerId, $profileId, false);
     $partnerContacts = profile_contact_types($profileId, $viewerId, true);
@@ -1074,7 +1108,7 @@ function profile_payload(int $viewerId, array $row, array $viewerContacts, array
         $distance = profile_distance_km($viewerResidence, $residence);
     }
     $favoriteOf = profile_has_type($partnerContacts, 'kedvenc');
-    $moderated = profile_one('moderator', profile_moderator_sql(), 'i', array($profileId), true) !== null;
+    $moderated = profile_try_one('moderator', profile_moderator_sql(), 'i', array($profileId), false) !== null;
     $hideText = profile_text_hidden($moderated, $self);
     $about = profile_about_text(profile_utf((string) $row['about_me']), $name, $age, $genderWord, $city, $hideText);
     $looking = $hideText ? PROFILE_MODERATED : profile_or_null(profile_utf((string) $row['s_about']));
@@ -1082,7 +1116,8 @@ function profile_payload(int $viewerId, array $row, array $viewerContacts, array
     $mailTable = shard_mail_table($profileId);
     $unread = 0;
     if ($mailDb !== null && $mailTable !== null) {
-        $unread = profile_count('unread', profile_unread_sql($mailDb, $mailTable), 'ii', array($profileId, $profileId), true);
+        $unreadRow = profile_try_one('unread', profile_unread_sql($mailDb, $mailTable), 'ii', array($profileId, $profileId), false);
+        $unread = is_array($unreadRow) ? (int) $unreadRow['c'] : 0;
     }
     $seen = $self || profile_count('seen', profile_event_sql('megnez'), 'ii', array($viewerId, $profileId), true) > 0;
     $seenBy = $self || profile_count('seen by', profile_event_sql('megnez'), 'ii', array($profileId, $viewerId), true) > 0;
@@ -1137,7 +1172,7 @@ function profile_payload(int $viewerId, array $row, array $viewerContacts, array
         $partnerPs,
         $viewerGender !== '' && $genderWord !== '' && $viewerGender !== $genderWord
     );
-    $wallet = profile_one('wallet', profile_wallet_sql(), 'i', array($viewerId), true);
+    $wallet = profile_try_one('wallet', profile_wallet_sql(), 'i', array($viewerId), false);
     $balance = is_array($wallet) ? (int) $wallet['balance'] : 0;
 
     return array(
@@ -1157,7 +1192,7 @@ function profile_payload(int $viewerId, array $row, array $viewerContacts, array
             'county_id' => $countyId > 0 ? $countyId : null,
             'county_name' => $countyName,
             'distance_km' => $distance,
-            'online' => profile_one('online', profile_online_sql(), 'i', array($profileId), true) !== null,
+            'online' => profile_try_one('online', profile_online_sql(), 'i', array($profileId), false) !== null,
             'vip' => profile_subscribed((string) $row['subscription_time'], $now),
             'vip_plus' => (string) $row['pay_vipplus_mode'] === 'yes',
             'reg_time' => profile_datetime((string) $row['reg_time']),
@@ -1264,7 +1299,7 @@ function profile_distance_km(int $fromId, int $toId): ?int
     if ($dbName === null) {
         return null;
     }
-    $row = profile_one('distance', profile_distance_sql($dbName, $fromId), 'i', array($toId), true);
+    $row = profile_try_one('distance', profile_distance_sql($dbName, $fromId), 'i', array($toId), false);
     if (!is_array($row)) {
         return null;
     }
@@ -1309,7 +1344,7 @@ function profile_photos(int $profileId, bool $includePrivate): array
 
 function profile_ps_code(int $profileId): ?string
 {
-    $row = profile_one('ps', profile_ps_sql(), 'i', array($profileId), true);
+    $row = profile_try_one('ps', profile_ps_sql(), 'i', array($profileId), false);
     if (!is_array($row)) {
         return null;
     }

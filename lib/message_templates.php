@@ -58,7 +58,13 @@ function message_templates_for_member(int $memberId): array
     }
 
     $db = db();
-    $stmt = $db->prepare(message_templates_sql($mailDb));
+    $sql = message_templates_sql($mailDb);
+    $stmt = $db->prepare($sql);
+    if ($stmt === false && str_contains($sql, 'is_ai')) {
+        app_log('message_templates', 'prepare without is_ai member=' . $memberId . ' errno=' . $db->errno);
+        $sql = str_replace("\n    is_ai", '', $sql);
+        $stmt = $db->prepare($sql);
+    }
     if ($stmt === false) {
         message_templates_fail($memberId, 'prepare', $db->errno);
     }
